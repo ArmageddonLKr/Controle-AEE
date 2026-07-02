@@ -17,8 +17,10 @@ export const metadata: Metadata = {
     title: "Controle AEE",
   },
   icons: {
-    icon: "/Controle-AEE/icons/icon-192.png",
-    apple: "/Controle-AEE/icons/icon-192.png",
+    icon: "/Controle-AEE/icons/icon-192.png?v=2",
+    // iOS não aceita transparência no ícone da tela inicial (fica preto),
+    // então usa a versão com fundo full-bleed
+    apple: "/Controle-AEE/icons/icon-maskable-192.png?v=2",
   },
 };
 

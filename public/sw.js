@@ -1,4 +1,4 @@
-const CACHE_NAME = 'controle-aee-v16';
+const CACHE_NAME = 'controle-aee-v17';
 const urlsToCache = [
   '/Controle-AEE/',
   '/Controle-AEE/alunos/',

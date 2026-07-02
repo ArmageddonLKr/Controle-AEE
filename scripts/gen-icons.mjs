@@ -47,9 +47,25 @@ function emblema() {
   </g>`;
 }
 
-// SVG completo de um ícone quadrado com fundo claro arredondado (full-bleed
-// para maskable) e o emblema centralizado dentro da zona segura (~64%).
-function svgIcone(tamanho) {
+// Ícone "any" (splash e usos gerais): SEM fundo — só o emblema, transparente,
+// ocupando quase todo o canvas. É este que aparece na tela de abertura do app.
+function svgIconeTransparente(tamanho) {
+  const t = tamanho;
+  const escala = (t * 0.92) / 100;       // emblema ocupa ~92% do canvas
+  const desloc = (t - 100 * escala) / 2; // centraliza
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${t}" height="${t}" viewBox="0 0 ${t} ${t}">
+  <defs>
+    <clipPath id="globo"><circle cx="50" cy="64" r="26"/></clipPath>
+  </defs>
+  <g transform="translate(${desloc},${desloc}) scale(${escala})">
+    ${emblema()}
+  </g>
+</svg>`;
+}
+
+// Ícone "maskable" (tela inicial do Android): precisa de fundo full-bleed,
+// pois o launcher recorta em círculo — o emblema fica na zona segura (~64%).
+function svgIconeMaskable(tamanho) {
   const t = tamanho;
   const escala = (t * 0.64) / 100;       // emblema ocupa ~64% do canvas
   const desloc = (t - 100 * escala) / 2; // centraliza
@@ -101,8 +117,14 @@ writeFileSync(join(PUBLIC, "logo.svg"), svgLogo().trim() + "\n");
 writeFileSync(join(PUBLIC, "logo-text.svg"), svgLogoTexto().trim() + "\n");
 
 for (const tam of [192, 512]) {
-  const buf = Buffer.from(svgIcone(tam));
-  await sharp(buf).png().toFile(join(PUBLIC, "icons", `icon-${tam}.png`));
-  console.log(`gerado icons/icon-${tam}.png`);
+  await sharp(Buffer.from(svgIconeTransparente(tam)))
+    .png()
+    .toFile(join(PUBLIC, "icons", `icon-${tam}.png`));
+  console.log(`gerado icons/icon-${tam}.png (transparente)`);
+
+  await sharp(Buffer.from(svgIconeMaskable(tam)))
+    .png()
+    .toFile(join(PUBLIC, "icons", `icon-maskable-${tam}.png`));
+  console.log(`gerado icons/icon-maskable-${tam}.png (fundo full-bleed)`);
 }
 console.log("logo.svg e logo-text.svg atualizados");
