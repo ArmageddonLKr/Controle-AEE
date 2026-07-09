@@ -2,8 +2,18 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import type { Crianca, Sessao, Evolucao } from "@/types";
+import type { Crianca, Sessao, Evolucao, Reuniao } from "@/types";
 import { parseDataLocal } from "./date";
+
+const TIPO_REUNIAO_LABEL: Record<Reuniao["tipo"], string> = {
+  pedagogica: "Pedagógica",
+  familiar: "Familiar",
+  multiprofissional: "Multiprofissional",
+  formacao: "Formação",
+  outra: "Outra",
+};
+
+const LARGURA_CONTEUDO = 180;
 
 export interface ColunaExport {
   header: string;
@@ -72,9 +82,22 @@ export function exportarRelatorioAtendimentosPDF(
   doc.save(`${nomeArquivo}.pdf`);
 }
 
-export function exportarFichaCriancaPDF(crianca: Crianca, sessoes: Sessao[], evolucoes: Evolucao[]) {
+/** Escreve um parágrafo com quebra automática de linha e devolve o novo y. */
+function escreverParagrafo(doc: jsPDF, texto: string, x: number, y: number, largura: number, alturaLinha = 5): number {
+  const linhas = doc.splitTextToSize(texto, largura);
+  doc.text(linhas, x, y);
+  return y + linhas.length * alturaLinha;
+}
+
+export function exportarFichaCriancaPDF(
+  crianca: Crianca,
+  sessoes: Sessao[],
+  evolucoes: Evolucao[],
+  reunioes: Reuniao[] = []
+) {
   const doc = new jsPDF();
   const larguraPagina = doc.internal.pageSize.width;
+  const alturaPagina = doc.internal.pageSize.height;
 
   // Cabeçalho
   doc.setFillColor(30, 58, 95);
@@ -100,36 +123,62 @@ export function exportarFichaCriancaPDF(crianca: Crianca, sessoes: Sessao[], evo
   doc.setFont("helvetica", "normal");
   doc.setTextColor(74, 96, 128);
   doc.text(`${crianca.escola} — ${crianca.turma} | Turno: ${crianca.turno}`, 14, 42);
-  doc.text(`Diagnóstico(s): ${crianca.diagnosticos.length > 0 ? crianca.diagnosticos.join(", ") : "-"}`, 14, 49);
-  doc.text(`Status: ${crianca.status} | Início: ${format(parseDataLocal(crianca.dataInicioAcompanhamento), "dd/MM/yyyy", { locale: ptBR })}`, 14, 56);
+
+  // Diagnóstico(s) — cada um em sua própria linha, com quebra automática,
+  // para nunca sobrepor o texto seguinte (a lista pode ter tamanho variável).
+  let y = 49;
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(26, 43, 69);
+  doc.text("Diagnóstico(s):", 14, y);
+  y += 5;
+
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(74, 96, 128);
+  if (crianca.diagnosticos.length === 0) {
+    doc.text("Nenhum diagnóstico informado.", 16, y);
+    y += 5;
+  } else {
+    crianca.diagnosticos.forEach((d) => {
+      y = escreverParagrafo(doc, `•  ${d}`, 16, y, LARGURA_CONTEUDO - 2);
+    });
+  }
+  y += 3;
+
+  doc.setTextColor(74, 96, 128);
+  doc.setFont("helvetica", "normal");
+  doc.text(`Status: ${crianca.status} | Início: ${format(parseDataLocal(crianca.dataInicioAcompanhamento), "dd/MM/yyyy", { locale: ptBR })}`, 14, y);
+  y += 12;
+
+  if (y > alturaPagina - 40) {
+    doc.addPage();
+    y = 20;
+  }
 
   // Tabela de sessões
   doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(26, 43, 69);
-  doc.text("Histórico de Sessões", 14, 68);
-
-  const alturaPagina = doc.internal.pageSize.height;
-  let y: number;
+  doc.text("Histórico de Sessões", 14, y);
+  y += 8;
 
   if (sessoes.length === 0) {
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(143, 163, 188);
-    doc.text("Nenhuma sessão registrada.", 14, 76);
-    y = 76 + 12;
+    doc.text("Nenhuma sessão registrada.", 14, y);
+    y += 12;
   } else {
     const linhasSessoes = sessoes.map((s) => ({
       data: format(parseDataLocal(s.data), "dd/MM/yyyy", { locale: ptBR }),
       tipo: s.tipo,
       duracao: `${s.duracao} min`,
       presenca: s.presente ? "Presente" : `Falta${s.motivoFalta ? ` (${s.motivoFalta})` : ""}`,
-      anotacoes: s.anotacoes.trim() ? s.anotacoes.substring(0, 80) + (s.anotacoes.length > 80 ? "..." : "") : "-",
+      anotacoes: s.anotacoes.trim() ? s.anotacoes : "-",
     }));
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     autoTable(doc, {
-      startY: 72,
+      startY: y,
       columns: [
         { header: "Data", dataKey: "data" },
         { header: "Tipo", dataKey: "tipo" },
@@ -149,7 +198,6 @@ export function exportarFichaCriancaPDF(crianca: Crianca, sessoes: Sessao[], evo
   }
 
   // Registros de evolução
-
   if (y > alturaPagina - 30) {
     doc.addPage();
     y = 20;
@@ -166,6 +214,7 @@ export function exportarFichaCriancaPDF(crianca: Crianca, sessoes: Sessao[], evo
     doc.setFont("helvetica", "normal");
     doc.setTextColor(143, 163, 188);
     doc.text("Nenhum registro de evolução.", 14, y);
+    y += 12;
   } else {
     evolucoes.forEach((ev) => {
       if (y > alturaPagina - 35) {
@@ -179,21 +228,80 @@ export function exportarFichaCriancaPDF(crianca: Crianca, sessoes: Sessao[], evo
       doc.text(`${ev.periodo} — ${format(parseDataLocal(ev.data), "dd/MM/yyyy", { locale: ptBR })}`, 14, y);
       y += 6;
 
-      doc.setFontSize(8);
-      doc.setFont("helvetica", "italic");
-      doc.setTextColor(74, 96, 128);
-      doc.text(`Áreas: ${ev.areas.length > 0 ? ev.areas.join(", ") : "-"}`, 14, y);
-      y += 5;
+      if (ev.areas.length > 0) {
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "italic");
+        doc.setTextColor(74, 96, 128);
+        y = escreverParagrafo(doc, `Áreas: ${ev.areas.join(", ")}`, 14, y, LARGURA_CONTEUDO, 4);
+        y += 1;
+      }
 
       doc.setFontSize(9);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(26, 43, 69);
-      const linhasDescricao = doc.splitTextToSize(ev.descricao.trim() ? ev.descricao : "-", 180);
-      doc.text(linhasDescricao, 14, y);
-      y += linhasDescricao.length * 5 + 8;
+      y = escreverParagrafo(doc, ev.descricao.trim() ? ev.descricao : "-", 14, y, LARGURA_CONTEUDO);
+      y += 8;
     });
   }
 
-  const nomeArquivo = crianca.nome.replace(/\s+/g, "_");
+  // Reuniões
+  if (y > alturaPagina - 30) {
+    doc.addPage();
+    y = 20;
+  }
+
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(26, 43, 69);
+  doc.text("Reuniões", 14, y);
+  y += 7;
+
+  if (reunioes.length === 0) {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(143, 163, 188);
+    doc.text("Nenhuma reunião registrada.", 14, y);
+  } else {
+    reunioes.forEach((r) => {
+      if (y > alturaPagina - 40) {
+        doc.addPage();
+        y = 20;
+      }
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(30, 58, 95);
+      doc.text(`${TIPO_REUNIAO_LABEL[r.tipo]} — ${format(parseDataLocal(r.data), "dd/MM/yyyy", { locale: ptBR })} às ${r.hora}`, 14, y);
+      y += 6;
+
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(26, 43, 69);
+      y = escreverParagrafo(doc, r.titulo, 14, y, LARGURA_CONTEUDO);
+      y += 1;
+
+      const detalhes = [
+        r.local ? `Local: ${r.local}` : null,
+        `Duração: ${r.duracao} min`,
+        r.participantes.length > 0 ? `Participantes: ${r.participantes.join(", ")}` : null,
+      ].filter(Boolean).join("  |  ");
+
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "italic");
+      doc.setTextColor(74, 96, 128);
+      y = escreverParagrafo(doc, detalhes, 14, y, LARGURA_CONTEUDO, 4);
+      y += 2;
+
+      if (r.anotacoes.trim()) {
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(26, 43, 69);
+        y = escreverParagrafo(doc, r.anotacoes, 14, y, LARGURA_CONTEUDO);
+      }
+      y += 8;
+    });
+  }
+
+  const nomeArquivo = crianca.nome.trim().replace(/\s+/g, "_");
   doc.save(`ficha_${nomeArquivo}.pdf`);
 }

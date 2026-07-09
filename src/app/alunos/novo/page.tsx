@@ -28,11 +28,11 @@ const formSchema = z.object({
   serie: z.string().optional(),
   nivel: z.string().optional(),
   turno: z.enum(['manhã', 'tarde', 'integral']).optional(),
-  diagnosticos: z.string().optional().transform(val => val ? val.split(',').map(s => s.trim()) : []),
+  diagnosticos: z.string().optional().transform(val => val ? val.split('\n').map(s => s.trim()).filter(Boolean) : []),
   dataInicioAcompanhamento: z.string().refine(v => /^\d{4}-\d{2}-\d{2}$/.test(v), 'Data inválida (YYYY-MM-DD)'),
   observacoesImportantes: z.string().optional(),
-  medicamentos: z.string().optional().transform(val => val ? val.split(',').map(s => s.trim()) : []),
-  alergias: z.string().optional().transform(val => val ? val.split(',').map(s => s.trim()) : []),
+  medicamentos: z.string().optional().transform(val => val ? val.split('\n').map(s => s.trim()).filter(Boolean) : []),
+  alergias: z.string().optional().transform(val => val ? val.split('\n').map(s => s.trim()).filter(Boolean) : []),
   responsavelNome: z.string().optional(),
   responsavelParentesco: z.string().optional(),
   responsavelTelefone: z.string().optional(),
@@ -239,19 +239,19 @@ export default function NovoAlunoPage() {
             <h2 className="text-xl font-semibold">Informações Clínicas</h2>
             {/* DIAGNÓSTICOS */}
             <div>
-              <Label htmlFor="diagnosticos">Diagnósticos (separados por vírgula)</Label>
-              <Textarea id="diagnosticos" {...register('diagnosticos')} />
+              <Label htmlFor="diagnosticos">Diagnósticos (um por linha)</Label>
+              <Textarea id="diagnosticos" rows={3} placeholder={"Ex.: TEA - CID10: F84.0\nTDAH - CID10: F90.0"} {...register('diagnosticos')} />
             </div>
 
             {/* MEDICAMENTOS */}
             <div>
-              <Label htmlFor="medicamentos">Medicamentos (separados por vírgula)</Label>
+              <Label htmlFor="medicamentos">Medicamentos (um por linha)</Label>
               <Textarea id="medicamentos" {...register('medicamentos')} />
             </div>
 
             {/* ALERGIAS */}
             <div>
-              <Label htmlFor="alergias">Alergias (separadas por vírgula)</Label>
+              <Label htmlFor="alergias">Alergias (uma por linha)</Label>
               <Textarea id="alergias" {...register('alergias')} />
             </div>
 
