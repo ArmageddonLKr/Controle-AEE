@@ -14,11 +14,19 @@ import {
 } from "docx";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import type { Crianca, Sessao, Evolucao } from "@/types";
+import type { Crianca, Sessao, Evolucao, Reuniao } from "@/types";
 import { parseDataLocal } from "./date";
 
 const AZUL_PETROLEO = "1E3A5F";
 const AZUL_CLARO = "E0F4F8";
+
+const TIPO_REUNIAO_LABEL: Record<Reuniao["tipo"], string> = {
+  pedagogica: "Pedagógica",
+  familiar: "Familiar",
+  multiprofissional: "Multiprofissional",
+  formacao: "Formação",
+  outra: "Outra",
+};
 
 function cabecalhoDoc(): Paragraph[] {
   return [
@@ -165,7 +173,8 @@ export async function exportarRelatorioAtendimentosDocx(
 export async function exportarFichaCriancaDocx(
   crianca: Crianca,
   sessoes: Sessao[],
-  evolucoes: Evolucao[]
+  evolucoes: Evolucao[],
+  reunioes: Reuniao[] = []
 ) {
   const tabelaSessoes = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
@@ -177,7 +186,7 @@ export async function exportarFichaCriancaDocx(
           s.tipo,
           `${s.duracao} min`,
           s.presente ? "✓ Presente" : `✗ Falta`,
-          s.anotacoes.trim() ? s.anotacoes.substring(0, 100) + (s.anotacoes.length > 100 ? "..." : "") : "-",
+          s.anotacoes.trim() ? s.anotacoes : "-",
         ])
       ),
     ],
@@ -199,12 +208,24 @@ export async function exportarFichaCriancaDocx(
           }),
           new Paragraph({
             children: [
-              new TextRun({
-                text: `Diagnóstico(s): ${crianca.diagnosticos.length > 0 ? crianca.diagnosticos.join(", ") : "-"}`,
-                size: 20,
-              }),
+              new TextRun({ text: "Diagnóstico(s):", size: 20, bold: true }),
             ],
           }),
+          ...(crianca.diagnosticos.length === 0
+            ? [
+                new Paragraph({
+                  children: [
+                    new TextRun({ text: "Nenhum diagnóstico informado.", size: 18, italics: true, color: "8FA3BC" }),
+                  ],
+                }),
+              ]
+            : crianca.diagnosticos.map(
+                (d) =>
+                  new Paragraph({
+                    bullet: { level: 0 },
+                    children: [new TextRun({ text: d, size: 18 })],
+                  })
+              )),
           new Paragraph({
             children: [
               new TextRun({
@@ -247,25 +268,76 @@ export async function exportarFichaCriancaDocx(
                     new TextRun({ text: e.descricao.trim() ? e.descricao : "-", size: 18 }),
                   ],
                 }),
-                new Paragraph({
-                  children: [
-                    new TextRun({
-                      text: `Áreas: ${e.areas.length > 0 ? e.areas.join(", ") : "-"}`,
-                      size: 18,
-                      color: "4A6080",
-                      italics: true,
-                    }),
-                  ],
-                }),
+                ...(e.areas.length > 0
+                  ? [
+                      new Paragraph({
+                        children: [
+                          new TextRun({
+                            text: `Áreas: ${e.areas.join(", ")}`,
+                            size: 18,
+                            color: "4A6080",
+                            italics: true,
+                          }),
+                        ],
+                      }),
+                    ]
+                  : []),
                 new Paragraph({ text: "" }),
               ])),
+          new Paragraph({ text: "" }),
+          new Paragraph({ text: "Reuniões", heading: HeadingLevel.HEADING_2 }),
+          new Paragraph({ text: "" }),
+          ...(reunioes.length === 0
+            ? [
+                new Paragraph({
+                  children: [
+                    new TextRun({ text: "Nenhuma reunião registrada.", size: 18, italics: true, color: "8FA3BC" }),
+                  ],
+                }),
+              ]
+            : reunioes.flatMap((r) => {
+                const detalhes = [
+                  r.local ? `Local: ${r.local}` : null,
+                  `Duração: ${r.duracao} min`,
+                  r.participantes.length > 0 ? `Participantes: ${r.participantes.join(", ")}` : null,
+                ].filter(Boolean).join("  |  ");
+
+                return [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: `${TIPO_REUNIAO_LABEL[r.tipo]} — ${format(parseDataLocal(r.data), "dd/MM/yyyy", { locale: ptBR })} às ${r.hora}`,
+                        bold: true,
+                        size: 22,
+                        color: AZUL_PETROLEO,
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    children: [new TextRun({ text: r.titulo, size: 18 })],
+                  }),
+                  new Paragraph({
+                    children: [
+                      new TextRun({ text: detalhes, size: 18, color: "4A6080", italics: true }),
+                    ],
+                  }),
+                  ...(r.anotacoes.trim()
+                    ? [
+                        new Paragraph({
+                          children: [new TextRun({ text: r.anotacoes, size: 18 })],
+                        }),
+                      ]
+                    : []),
+                  new Paragraph({ text: "" }),
+                ];
+              })),
         ],
       },
     ],
   });
 
   const buffer = await Packer.toBlob(doc);
-  const nomeArquivo = crianca.nome.replace(/\s+/g, "_");
+  const nomeArquivo = crianca.nome.trim().replace(/\s+/g, "_");
   const url = URL.createObjectURL(buffer);
   const a = document.createElement("a");
   a.href = url;

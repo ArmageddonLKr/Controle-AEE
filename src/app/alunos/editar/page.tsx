@@ -89,12 +89,12 @@ function EditarForm({ id }: { id: string }) {
       nivel: crianca.nivel ?? '',
       turno: crianca.turno ?? 'manhã',
       professorRegente: crianca.professorRegente ?? '',
-      diagnosticos: crianca.diagnosticos.join(', '),
+      diagnosticos: crianca.diagnosticos.join('\n'),
       cids: crianca.cids.join(', '),
       dataInicioAcompanhamento: crianca.dataInicioAcompanhamento,
       observacoesImportantes: crianca.observacoesImportantes ?? '',
-      medicamentos: crianca.medicamentos?.join(', ') ?? '',
-      alergias: crianca.alergias?.join(', ') ?? '',
+      medicamentos: crianca.medicamentos?.join('\n') ?? '',
+      alergias: crianca.alergias?.join('\n') ?? '',
       responsaveis: crianca.responsaveis.length > 0
         ? crianca.responsaveis
         : [{ nome: '', parentesco: '', telefone: '', email: '', responsavelLegal: true }],
@@ -116,12 +116,12 @@ function EditarForm({ id }: { id: string }) {
       nivel: data.nivel || undefined,
       turno: data.turno ?? 'manhã',
       professorRegente: data.professorRegente || undefined,
-      diagnosticos: data.diagnosticos ? data.diagnosticos.split(',').map((s) => s.trim()).filter(Boolean) : [],
+      diagnosticos: data.diagnosticos ? data.diagnosticos.split('\n').map((s) => s.trim()).filter(Boolean) : [],
       cids: data.cids ? data.cids.split(',').map((s) => s.trim()).filter(Boolean) : [],
       dataInicioAcompanhamento: data.dataInicioAcompanhamento,
       observacoesImportantes: data.observacoesImportantes || undefined,
-      medicamentos: data.medicamentos ? data.medicamentos.split(',').map((s) => s.trim()).filter(Boolean) : [],
-      alergias: data.alergias ? data.alergias.split(',').map((s) => s.trim()).filter(Boolean) : [],
+      medicamentos: data.medicamentos ? data.medicamentos.split('\n').map((s) => s.trim()).filter(Boolean) : [],
+      alergias: data.alergias ? data.alergias.split('\n').map((s) => s.trim()).filter(Boolean) : [],
       responsaveis: (data.responsaveis ?? [])
         .filter((r) => r.nome.trim())
         .map((r) => ({
@@ -319,19 +319,19 @@ function EditarForm({ id }: { id: string }) {
           <h2 className="text-base font-bold" style={{ color: 'var(--accent-primary)' }}>🩺 Dados Clínicos</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <Label className={labelCls} htmlFor="diagnosticos">Diagnósticos (separados por vírgula)</Label>
-              <Textarea id="diagnosticos" rows={2} {...register('diagnosticos')} className="mt-1" placeholder="Ex.: TEA, TDAH" />
+              <Label className={labelCls} htmlFor="diagnosticos">Diagnósticos (um por linha)</Label>
+              <Textarea id="diagnosticos" rows={3} {...register('diagnosticos')} className="mt-1" placeholder={"Ex.: TEA - CID10: F84.0\nTDAH - CID10: F90.0"} />
             </div>
             <div>
               <Label className={labelCls} htmlFor="cids">CIDs (separados por vírgula)</Label>
               <Textarea id="cids" rows={2} {...register('cids')} className="mt-1" placeholder="Ex.: F84.0, F90.0" />
             </div>
             <div>
-              <Label className={labelCls} htmlFor="medicamentos">Medicamentos (separados por vírgula)</Label>
+              <Label className={labelCls} htmlFor="medicamentos">Medicamentos (um por linha)</Label>
               <Textarea id="medicamentos" rows={2} {...register('medicamentos')} className="mt-1" />
             </div>
             <div>
-              <Label className={labelCls} htmlFor="alergias">Alergias (separadas por vírgula)</Label>
+              <Label className={labelCls} htmlFor="alergias">Alergias (uma por linha)</Label>
               <Textarea id="alergias" rows={2} {...register('alergias')} className="mt-1" />
             </div>
             <div className="sm:col-span-2">

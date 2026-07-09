@@ -469,19 +469,19 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                 <CardContent className="space-y-4">
                   <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
                     Gera a ficha completa de {crianca.nome.split(' ')[0]} com dados pessoais,
-                    histórico de sessões e registros de evolução, pronta para impressão ou envio.
+                    histórico de sessões, registros de evolução e reuniões, pronta para impressão ou envio.
                   </p>
                   <ExportButton
                     opcoes={[
                       {
                         label: 'Exportar PDF',
                         formato: 'pdf',
-                        onExportar: () => exportarFichaCriancaPDF(crianca, sessoesOrdenadas, evolucoes),
+                        onExportar: () => exportarFichaCriancaPDF(crianca, sessoesOrdenadas, evolucoes, reunioes),
                       },
                       {
                         label: 'Exportar Word',
                         formato: 'word',
-                        onExportar: () => exportarFichaCriancaDocx(crianca, sessoesOrdenadas, evolucoes),
+                        onExportar: () => exportarFichaCriancaDocx(crianca, sessoesOrdenadas, evolucoes, reunioes),
                       },
                     ]}
                   />
