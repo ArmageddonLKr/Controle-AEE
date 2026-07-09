@@ -7,8 +7,8 @@
 // as funções sync_pull/sync_aplicar, que exigem o código de acesso correto.
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = 'https://wmkvxkeymhcguznfnebe.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_DFrM6N1pKVRnOSf5tN25GQ_qC3GtKpM';
+const SUPABASE_URL = 'https://pavkftsftmugmzpytebo.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_0P7qIspyrA3WQMeZDwOK_g_cMUuC5Mj';
 
 const CHAVE_CODIGO = 'controle-aee:codigo-acesso';
 
