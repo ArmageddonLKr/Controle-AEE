@@ -10,7 +10,7 @@ import { ptBR } from 'date-fns/locale';
 import {
   ArrowLeft, Pencil, Phone, Trash2, UserX, AlertTriangle,
   NotebookPen, TrendingUp, Info, Download, Handshake, PlusCircle,
-  Users, School, Stethoscope,
+  Users, School, Stethoscope, StickyNote,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +30,7 @@ import EditEvolucaoForm from '@/components/shared/EditEvolucaoForm';
 import { useToast } from '@/hooks/use-toast';
 import { ExportButton } from '@/components/shared/ExportButton';
 import SessoesList from '@/components/shared/SessoesList';
+import ObservacoesTab from '@/components/shared/ObservacoesTab';
 import AddSessaoForm from '@/components/shared/AddSessaoForm';
 import AddEvolucaoForm from '@/components/shared/AddEvolucaoForm';
 import FormReuniao from '@/components/shared/ReuniaoForm';
@@ -269,6 +270,9 @@ export default function AlunoPerfil({ id }: { id?: string }) {
               <TabsTrigger value="reunioes" className="gap-1.5">
                 <Handshake size={15} /> Reuniões ({reunioes.length})
               </TabsTrigger>
+              <TabsTrigger value="observacoes" className="gap-1.5">
+                <StickyNote size={15} /> Observações
+              </TabsTrigger>
               <TabsTrigger value="informacoes" className="gap-1.5">
                 <Info size={15} /> Informações
               </TabsTrigger>
@@ -388,6 +392,10 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                   )}
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="observacoes">
+              <ObservacoesTab crianca={crianca} />
             </TabsContent>
 
             <TabsContent value="informacoes">

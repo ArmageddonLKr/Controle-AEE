@@ -189,6 +189,16 @@ async function sincronizarInicial() {
         }
       }
     }
+
+    // A nuvem ainda não tem nenhuma preferência salva (nenhum aparelho jamais
+    // enviou tema/cores/pastas — ex.: o tema deste aparelho veio só do
+    // prefers-color-scheme do sistema, sem passar pelo toggle manual).
+    // Sem isto, esse aparelho nunca "apresenta" seu tema à nuvem e cada
+    // aparelho fica preso ao próprio padrão local para sempre, mesmo com
+    // dados (crianças/sessões) já sincronizados entre eles.
+    if (!nuvem.preferencias) {
+      sincronizarPrefs();
+    }
   } catch {
     // Sem conexão — app continua com dados locais
   }

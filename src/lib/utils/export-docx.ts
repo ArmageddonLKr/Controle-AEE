@@ -234,7 +234,68 @@ export async function exportarFichaCriancaDocx(
               }),
             ],
           }),
+          ...(crianca.serie || crianca.professorRegente
+            ? [
+                new Paragraph({
+                  children: [
+                    new TextRun({
+                      text: [
+                        crianca.serie ? `Série: ${crianca.serie}` : null,
+                        crianca.professorRegente ? `Professor(a) regente: ${crianca.professorRegente}` : null,
+                      ].filter(Boolean).join("  |  "),
+                      size: 20,
+                    }),
+                  ],
+                }),
+              ]
+            : []),
           new Paragraph({ text: "" }),
+          ...(crianca.cids.length > 0 || (crianca.medicamentos?.length ?? 0) > 0 || (crianca.alergias?.length ?? 0) > 0
+            ? [
+                new Paragraph({ text: "Dados Clínicos", heading: HeadingLevel.HEADING_2 }),
+                ...(crianca.cids.length > 0
+                  ? [new Paragraph({ children: [new TextRun({ text: `CIDs: ${crianca.cids.join(", ")}`, size: 18 })] })]
+                  : []),
+                ...(crianca.medicamentos && crianca.medicamentos.length > 0
+                  ? [new Paragraph({ children: [new TextRun({ text: `Medicamentos: ${crianca.medicamentos.join(", ")}`, size: 18 })] })]
+                  : []),
+                ...(crianca.alergias && crianca.alergias.length > 0
+                  ? [new Paragraph({ children: [new TextRun({ text: `Alergias: ${crianca.alergias.join(", ")}`, size: 18 })] })]
+                  : []),
+                new Paragraph({ text: "" }),
+              ]
+            : []),
+          ...(crianca.responsaveis.length > 0
+            ? [
+                new Paragraph({ text: "Responsáveis", heading: HeadingLevel.HEADING_2 }),
+                ...crianca.responsaveis.map(
+                  (r) =>
+                    new Paragraph({
+                      bullet: { level: 0 },
+                      children: [
+                        new TextRun({
+                          text: `${r.nome} (${r.parentesco})${r.telefone ? ` — ${r.telefone}` : ""}`,
+                          size: 18,
+                        }),
+                      ],
+                    })
+                ),
+                new Paragraph({ text: "" }),
+              ]
+            : []),
+          ...(crianca.observacoesImportantes?.trim()
+            ? [
+                new Paragraph({
+                  children: [
+                    new TextRun({ text: "Observações Importantes", bold: true, size: 22, color: "F0A500" }),
+                  ],
+                }),
+                new Paragraph({
+                  children: [new TextRun({ text: crianca.observacoesImportantes, size: 18 })],
+                }),
+                new Paragraph({ text: "" }),
+              ]
+            : []),
           new Paragraph({ text: "Histórico de Sessões", heading: HeadingLevel.HEADING_2 }),
           new Paragraph({ text: "" }),
           ...(sessoes.length === 0
