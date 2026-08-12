@@ -147,7 +147,75 @@ export function exportarFichaCriancaPDF(
   doc.setTextColor(74, 96, 128);
   doc.setFont("helvetica", "normal");
   doc.text(`Status: ${crianca.status} | Início: ${format(parseDataLocal(crianca.dataInicioAcompanhamento), "dd/MM/yyyy", { locale: ptBR })}`, 14, y);
-  y += 12;
+  y += 6;
+
+  if (crianca.serie || crianca.professorRegente) {
+    const linha = [
+      crianca.serie ? `Série: ${crianca.serie}` : null,
+      crianca.professorRegente ? `Professor(a) regente: ${crianca.professorRegente}` : null,
+    ].filter(Boolean).join("  |  ");
+    y = escreverParagrafo(doc, linha, 14, y, LARGURA_CONTEUDO, 4);
+  }
+  y += 6;
+
+  // Dados clínicos — CIDs, medicamentos, alergias
+  if (crianca.cids.length > 0 || (crianca.medicamentos?.length ?? 0) > 0 || (crianca.alergias?.length ?? 0) > 0) {
+    if (y > alturaPagina - 30) { doc.addPage(); y = 20; }
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(26, 43, 69);
+    doc.text("Dados Clínicos", 14, y);
+    y += 5;
+
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(74, 96, 128);
+    if (crianca.cids.length > 0) {
+      y = escreverParagrafo(doc, `CIDs: ${crianca.cids.join(", ")}`, 14, y, LARGURA_CONTEUDO, 4);
+    }
+    if (crianca.medicamentos && crianca.medicamentos.length > 0) {
+      y = escreverParagrafo(doc, `Medicamentos: ${crianca.medicamentos.join(", ")}`, 14, y, LARGURA_CONTEUDO, 4);
+    }
+    if (crianca.alergias && crianca.alergias.length > 0) {
+      y = escreverParagrafo(doc, `Alergias: ${crianca.alergias.join(", ")}`, 14, y, LARGURA_CONTEUDO, 4);
+    }
+    y += 5;
+  }
+
+  // Responsáveis
+  if (crianca.responsaveis.length > 0) {
+    if (y > alturaPagina - 30) { doc.addPage(); y = 20; }
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(26, 43, 69);
+    doc.text("Responsáveis", 14, y);
+    y += 5;
+
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(74, 96, 128);
+    crianca.responsaveis.forEach((r) => {
+      const linha = `•  ${r.nome} (${r.parentesco})${r.telefone ? ` — ${r.telefone}` : ""}`;
+      y = escreverParagrafo(doc, linha, 14, y, LARGURA_CONTEUDO, 4);
+    });
+    y += 5;
+  }
+
+  // Observações importantes
+  if (crianca.observacoesImportantes?.trim()) {
+    if (y > alturaPagina - 35) { doc.addPage(); y = 20; }
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(240, 165, 0);
+    doc.text("Observações Importantes", 14, y);
+    y += 5;
+
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(26, 43, 69);
+    y = escreverParagrafo(doc, crianca.observacoesImportantes, 14, y, LARGURA_CONTEUDO);
+    y += 7;
+  }
 
   if (y > alturaPagina - 40) {
     doc.addPage();
