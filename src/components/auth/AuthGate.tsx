@@ -28,7 +28,6 @@ function baixarBackupLocal() {
 }
 
 function TelaDeLogin() {
-  const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [ver, setVer] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -39,7 +38,7 @@ function TelaDeLogin() {
     if (ocupado) return;
     setOcupado(true);
     setErro(null);
-    const r = await entrar(email, senha);
+    const r = await entrar(senha);
     if (!r.ok) setErro(r.erro ?? "Não foi possível entrar.");
     setOcupado(false);
   }
@@ -63,24 +62,9 @@ function TelaDeLogin() {
           <img src="/Controle-AEE/logo.svg" alt="" width={56} height={56} />
           <h1 className="mt-3 text-xl font-bold">Controle AEE</h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-            Entre para acessar os dados das crianças
+            Digite a senha para acessar
           </p>
         </div>
-
-        <label htmlFor="email" className="block text-sm font-semibold mb-1">
-          E-mail
-        </label>
-        <input
-          id="email"
-          type="email"
-          autoComplete="username"
-          inputMode="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-lg px-3 py-2.5 text-sm mb-4 outline-none focus-visible:ring-2"
-          style={{ background: "var(--bg-primary)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
-        />
 
         <label htmlFor="senha" className="block text-sm font-semibold mb-1">
           Senha
@@ -90,6 +74,7 @@ function TelaDeLogin() {
             id="senha"
             type={ver ? "text" : "password"}
             autoComplete="current-password"
+            autoFocus
             required
             value={senha}
             onChange={(e) => setSenha(e.target.value)}

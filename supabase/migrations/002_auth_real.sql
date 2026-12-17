@@ -12,7 +12,7 @@
 --     caminho de leitura/escrita são as duas funções abaixo.
 --
 -- ORDEM PARA APLICAR (veja o README → "Segurança"):
---  a) Authentication → Users → "Add user" (e-mail + senha forte da Rafaela)
+--  a) Authentication → Users → "Add user" (e-mail interno rafaela@controle-aee.app + senha)
 --     e Authentication → Sign In / Providers → desligar "Allow new users to sign up".
 --  b) Rodar este arquivo no SQL Editor.
 --  c) Cadastrar o e-mail autorizado:
