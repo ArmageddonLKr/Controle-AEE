@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Users, Calendar, Star, Clock } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -15,6 +15,7 @@ import { getGreeting } from "@/lib/utils/greeting";
 import { getAniversariosProximos, isAniversarioHoje } from "@/lib/utils/birthday";
 import { parseDataLocal } from "@/lib/utils/date";
 import { useCriancas, useTodasSessoes } from "@/hooks/useAlunos";
+import { getObservacoes, getEvolucoes, subscribe } from "@/lib/storage";
 
 const TIPO_LABEL: Record<string, string> = {
   individual:  "Individual",
@@ -29,7 +30,7 @@ export default function Dashboard() {
 
   const sessoesRecentes = useMemo(() =>
     [...sessoes]
-      .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
+      .sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime())
       .slice(0, 6),
   [sessoes]);
 
@@ -42,16 +43,26 @@ export default function Dashboard() {
   const aniversariosProximos = useMemo(() => getAniversariosProximos(criancas, 7), [criancas]);
   const aniversariosHoje     = useMemo(() => criancas.filter(c => isAniversarioHoje(c.dataNascimento)), [criancas]);
 
+  // "Sem registro recente": considera a última sessão, evolução OU observação (fim do período)
+  const [versao, setVersao] = useState(0);
+  useEffect(() => subscribe(() => setVersao((v) => v + 1)), []);
   const criancasSemSessao = useMemo(() => {
     const limite = new Date();
     limite.setDate(limite.getDate() - 15);
+    const obs = getObservacoes();
+    const evs = getEvolucoes();
     return ativas.filter((c) => {
-      const sessoesC = sessoes.filter(s => s.criancaId === c.id);
-      if (sessoesC.length === 0) return true;
-      const ultima = [...sessoesC].sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())[0];
-      return parseDataLocal(ultima.data) < limite;
+      const datas = [
+        ...sessoes.filter((x) => x.criancaId === c.id).map((x) => x.data),
+        ...evs.filter((x) => x.criancaId === c.id).map((x) => x.data),
+        ...obs.filter((x) => x.criancaId === c.id).map((x) => x.fim),
+      ];
+      if (datas.length === 0) return true;
+      const ultima = datas.map((d) => parseDataLocal(d).getTime()).reduce((a, b) => Math.max(a, b));
+      return ultima < limite.getTime();
     });
-  }, [ativas, sessoes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ativas, sessoes, versao]);
 
   const dataNumerica = format(new Date(), "dd/MM/yyyy", { locale: ptBR });
   const diaSemana    = format(new Date(), "EEEE", { locale: ptBR });
@@ -163,7 +174,7 @@ export default function Dashboard() {
                         {c.nome}
                       </p>
                       <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
-                        Sem sessão há mais de 15 dias.
+                        Sem nenhum registro (sessão, evolução ou observação) há mais de 15 dias.
                       </p>
                     </Link>
                   ))}

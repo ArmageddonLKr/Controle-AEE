@@ -32,7 +32,6 @@ export const viewport: Viewport = {
   themeColor: "#1E3A5F",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 // Política de segurança de conteúdo (CSP). O GitHub Pages não permite cabeçalhos
@@ -40,8 +39,8 @@ export const viewport: Viewport = {
 const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data: blob:",
   "connect-src 'self' https://pavkftsftmugmzpytebo.supabase.co",
   "worker-src 'self' blob:",

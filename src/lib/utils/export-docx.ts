@@ -14,8 +14,9 @@ import {
 } from "docx";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import type { Crianca, Sessao, Evolucao, Reuniao } from "@/types";
+import type { Crianca, Sessao, Evolucao, Reuniao, Observacao } from "@/types";
 import { parseDataLocal } from "./date";
+import { rotuloPeriodo } from "./periodo";
 
 const AZUL_PETROLEO = "1E3A5F";
 const AZUL_CLARO = "E0F4F8";
@@ -174,7 +175,8 @@ export async function exportarFichaCriancaDocx(
   crianca: Crianca,
   sessoes: Sessao[],
   evolucoes: Evolucao[],
-  reunioes: Reuniao[] = []
+  reunioes: Reuniao[] = [],
+  observacoes: Observacao[] = []
 ) {
   const tabelaSessoes = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
@@ -346,6 +348,20 @@ export async function exportarFichaCriancaDocx(
                 new Paragraph({ text: "" }),
               ])),
           new Paragraph({ text: "" }),
+          ...(observacoes.length > 0
+            ? [
+                new Paragraph({ text: "Observações por período", heading: HeadingLevel.HEADING_2 }),
+                new Paragraph({ text: "" }),
+                ...[...observacoes].sort((a, b) => b.inicio.localeCompare(a.inicio)).flatMap((o) => [
+                  new Paragraph({
+                    children: [new TextRun({ text: rotuloPeriodo(o.inicio, o.fim).replace(/^./, (c) => c.toUpperCase()), bold: true, size: 22, color: AZUL_PETROLEO })],
+                  }),
+                  new Paragraph({ children: [new TextRun({ text: o.texto, size: 18 })] }),
+                  new Paragraph({ text: "" }),
+                ]),
+                new Paragraph({ text: "" }),
+              ]
+            : []),
           new Paragraph({ text: "Reuniões", heading: HeadingLevel.HEADING_2 }),
           new Paragraph({ text: "" }),
           ...(reunioes.length === 0

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useEffect, useSyncExternalStore } from 'react';
 import * as storage from '@/lib/storage';
+import { parseDataLocal } from '@/lib/utils/date';
 import type { Crianca, Sessao, Evolucao, Reuniao, Observacao } from '@/types';
 
 // Snapshots vazios estáveis para a renderização no servidor (SSG)
@@ -102,7 +103,7 @@ export const useReunioes = () => {
   const reunioes = useSyncExternalStore(storage.subscribe, storage.getReunioesAll, () => SEM_REUNIOES);
   const montado = useMontado();
   const reunioesOrdenadas = useMemo(
-    () => [...reunioes].sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime()),
+    () => [...reunioes].sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime()),
     [reunioes]
   );
   return { reunioes: reunioesOrdenadas, loading: !montado };
@@ -117,7 +118,7 @@ export const useReunioesByCriancaId = (criancaId: string | undefined) => {
       criancaId
         ? [...reunioes]
             .filter((r) => r.criancasRelacionadas?.includes(criancaId))
-            .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
+            .sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime())
         : SEM_REUNIOES,
     [reunioes, criancaId]
   );
@@ -130,14 +131,14 @@ export const useDashboard = () => {
   const montado = useMontado();
 
   const sessoesRecentes = useMemo(() => [...sessoes]
-      .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
+      .sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime())
       .slice(0, 6),
     [sessoes]);
 
   const sessoesMes = useMemo(() => {
     const hoje = new Date();
     const primeiroDia = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-    return sessoes.filter((s) => new Date(s.data) >= primeiroDia);
+    return sessoes.filter((s) => parseDataLocal(s.data) >= primeiroDia);
   }, [sessoes]);
 
   return { sessoesRecentes, sessoesMes, loading: !montado, isError: false };

@@ -6,6 +6,26 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Eye, EyeOff, Lock, Loader2, ShieldCheck } from "lucide-react";
 import { entrar, useAuth } from "@/lib/auth";
+import * as storage from "@/lib/storage";
+
+// Salva em arquivo o que já existe neste aparelho (útil antes de qualquer mudança)
+function baixarBackupLocal() {
+  const pacote = {
+    app: "Controle AEE",
+    geradoEm: new Date().toISOString(),
+    criancas: storage.getCriancas(),
+    sessoes: storage.getSessoes(),
+    evolucoes: storage.getEvolucoes(),
+    reunioes: storage.getReunioesAll(),
+    observacoes: storage.getObservacoes(),
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `controle-aee-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 function TelaDeLogin() {
   const [email, setEmail] = useState("");
@@ -105,8 +125,17 @@ function TelaDeLogin() {
           {ocupado ? "Entrando…" : "Entrar"}
         </button>
 
+        <button
+          type="button"
+          onClick={baixarBackupLocal}
+          className="mt-4 w-full text-center text-xs underline"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          Baixar cópia dos dados salvos neste aparelho
+        </button>
+
         <p
-          className="mt-5 flex items-start gap-2 text-xs leading-relaxed"
+          className="mt-4 flex items-start gap-2 text-xs leading-relaxed"
           style={{ color: "var(--text-muted)" }}
         >
           <ShieldCheck size={14} className="shrink-0 mt-0.5" />

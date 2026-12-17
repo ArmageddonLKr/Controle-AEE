@@ -245,6 +245,58 @@ export function seedMockData(dados: { criancas: Crianca[]; sessoes: Sessao[]; ev
   gravar('reunioes', dados.reunioes);
 }
 
+// ── Dados de exemplo (ids "mock-*") ──────────────────────────────────────────
+export function temExemplos(): boolean {
+  return getCriancas().some((c) => c.id.startsWith('mock-')) || getReunioesAll().some((r) => r.id.startsWith('mock-'));
+}
+
+/** Remove só os dados de demonstração; nunca mexe em cadastros reais */
+export function removerExemplos(): number {
+  let total = 0;
+  getCriancas().filter((c) => c.id.startsWith('mock-')).forEach((c) => { removeCrianca(c.id); total++; });
+  getReunioesAll().filter((r) => r.id.startsWith('mock-')).forEach((r) => { removeReuniao(r.id); total++; });
+  return total;
+}
+
+// ── Importar backup (arquivo JSON gerado em Configurações) ───────────────────
+const LIMITE_IMPORT = 20000;
+
+function itensValidos<T extends { id: string }>(v: unknown): T[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter(
+    (x): x is T => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string' && (x as { id: string }).id.length > 0 && (x as { id: string }).id.length <= 100
+  );
+}
+
+/** Mescla o backup aos dados atuais (mesmo id: o backup vence). Nada é apagado. */
+export function importarBackup(pacote: unknown): { ok: boolean; total: number; erro?: string } {
+  if (!pacote || typeof pacote !== 'object' || (pacote as { app?: unknown }).app !== 'Controle AEE') {
+    return { ok: false, total: 0, erro: 'Este arquivo não é um backup do Controle AEE.' };
+  }
+  const p = pacote as Record<string, unknown>;
+  const criancas = itensValidos<Crianca>(p.criancas).filter((c) => typeof c.nome === 'string');
+  const sessoes = itensValidos<Sessao>(p.sessoes);
+  const evolucoes = itensValidos<Evolucao>(p.evolucoes);
+  const reunioes = itensValidos<Reuniao>(p.reunioes);
+  const observacoes = itensValidos<Observacao>(p.observacoes);
+  const total = criancas.length + sessoes.length + evolucoes.length + reunioes.length + observacoes.length;
+  if (total === 0) return { ok: false, total: 0, erro: 'O backup está vazio.' };
+  if (total > LIMITE_IMPORT) return { ok: false, total, erro: 'Backup grande demais.' };
+
+  function mesclar<T extends { id: string }>(tabela: keyof Cache & OpMutacao['tabela'], atuais: T[], novos: T[]) {
+    const mapa = new Map(atuais.map((x) => [x.id, x]));
+    novos.forEach((x) => mapa.set(x.id, x));
+    gravar(tabela, [...mapa.values()] as never);
+    novos.forEach((x) => aoMutar?.({ tipo: 'upsert', tabela, id: x.id, dados: x }));
+  }
+  mesclar('criancas', getCriancas(), criancas);
+  mesclar('sessoes', getSessoes(), sessoes);
+  mesclar('evolucoes', getEvolucoes(), evolucoes);
+  mesclar('reunioes', getReunioesAll(), reunioes);
+  mesclar('observacoes', getObservacoes(), observacoes);
+  return { ok: true, total };
+}
+
 // ── Apaga todos os dados deste aparelho (ao sair da conta / direito de exclusão) ──
 export function limparDadosLocais(): void {
   if (typeof window === 'undefined') return;

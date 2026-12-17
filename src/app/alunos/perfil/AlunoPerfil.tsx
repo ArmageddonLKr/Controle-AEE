@@ -21,7 +21,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from '@/components/ui/dialog';
 import {
-  useCriancaById, useSessoesByCriancaId, useEvolucoesByCriancaId, useReunioesByCriancaId,
+  useCriancaById, useSessoesByCriancaId, useEvolucoesByCriancaId, useReunioesByCriancaId, useObservacoesByCriancaId,
 } from '@/hooks/useAlunos';
 import { removeCrianca, removeEvolucao, addReuniao, updateCrianca } from '@/lib/storage';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -34,8 +34,6 @@ import ObservacoesTab from '@/components/shared/ObservacoesTab';
 import AddEvolucaoForm from '@/components/shared/AddEvolucaoForm';
 import FormReuniao from '@/components/shared/ReuniaoForm';
 import CardReuniao from '@/components/shared/ReuniaoCard';
-import { exportarFichaCriancaPDF } from '@/lib/utils/export-pdf';
-import { exportarFichaCriancaDocx } from '@/lib/utils/export-docx';
 import { parseDataLocal } from '@/lib/utils/date';
 import type { Reuniao } from '@/types';
 
@@ -98,6 +96,7 @@ export default function AlunoPerfil({ id }: { id?: string }) {
   const { sessoes } = useSessoesByCriancaId(id);
   const { evolucoes } = useEvolucoesByCriancaId(id);
   const { reunioes } = useReunioesByCriancaId(id);
+  const { observacoes } = useObservacoesByCriancaId(id);
   const listaPastas = usePastas();
   const [novaReuniaoAberta, setNovaReuniaoAberta] = useState(false);
 
@@ -108,7 +107,7 @@ export default function AlunoPerfil({ id }: { id?: string }) {
   const presentes = sessoes.filter((s) => s.presente).length;
   const taxaPresenca = sessoes.length > 0 ? Math.round((presentes / sessoes.length) * 100) : null;
   const sessoesOrdenadas = [...sessoes].sort(
-    (a, b) => new Date(b.data).getTime() - new Date(a.data).getTime()
+    (a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime()
   );
 
   function handleExcluir() {
@@ -289,7 +288,7 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                     </p>
                   ) : (
                     [...evolucoes]
-                      .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
+                      .sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime())
                       .map((ev) => (
                         <div key={ev.id} className="rounded-xl p-4" style={{ border: '1px solid var(--border)' }}>
                           <div className="flex items-start justify-between flex-wrap gap-2 mb-2">
@@ -454,12 +453,12 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                       {
                         label: 'Exportar PDF',
                         formato: 'pdf',
-                        onExportar: () => exportarFichaCriancaPDF(crianca, sessoesOrdenadas, evolucoes, reunioes),
+                        onExportar: async () => (await import('@/lib/utils/export-pdf')).exportarFichaCriancaPDF(crianca, sessoesOrdenadas, evolucoes, reunioes, observacoes),
                       },
                       {
                         label: 'Exportar Word',
                         formato: 'word',
-                        onExportar: () => exportarFichaCriancaDocx(crianca, sessoesOrdenadas, evolucoes, reunioes),
+                        onExportar: async () => (await import('@/lib/utils/export-docx')).exportarFichaCriancaDocx(crianca, sessoesOrdenadas, evolucoes, reunioes, observacoes),
                       },
                     ]}
                   />

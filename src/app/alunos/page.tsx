@@ -259,6 +259,8 @@ export default function AlunosPage() {
                       <span
                         role="button"
                         tabIndex={0}
+                        aria-label="Renomear pasta"
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); e.currentTarget.click(); } }}
                         onClick={(e) => { e.stopPropagation(); abrirRenomear(pasta); }}
                         className="flex items-center justify-center rounded-lg"
                         style={{ width: 28, height: 28, background: "var(--bg-primary)", color: "var(--text-secondary)" }}
@@ -276,6 +278,7 @@ export default function AlunosPage() {
                             role="button"
                             tabIndex={0}
                             aria-label="Excluir pasta"
+                            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); e.currentTarget.click(); } }}
                             className="flex items-center justify-center rounded-lg"
                             style={{ width: 28, height: 28, background: "var(--bg-primary)", color: "var(--danger)" }}
                             title="Excluir pasta"

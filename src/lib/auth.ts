@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { getSupabase } from './supabase';
-import { enviarPendencias, limparFila } from './sync';
+import { enviarPendencias, limparFila, temPendencias } from './sync';
 import { limparDadosLocais } from './storage';
 
 export type EstadoAuth = 'carregando' | 'autenticada' | 'deslogada';
@@ -42,11 +42,15 @@ export async function entrar(email: string, senha: string): Promise<{ ok: boolea
 }
 
 /**
- * Sai da conta. Tenta enviar antes o que ficou pendente e, ao final, apaga os
- * dados das crianças deste aparelho (privacidade em celular/computador compartilhado).
+ * Sai da conta SEM PERDER DADOS: só apaga o que está neste aparelho depois de
+ * confirmar que tudo já foi para a nuvem. Se algo não subiu (sem internet),
+ * cancela e avisa — os dados continuam salvos aqui.
  */
-export async function sair(): Promise<{ ok: boolean; pendente: boolean }> {
-  const enviou = await enviarPendencias().catch(() => false);
+export async function sair(): Promise<{ ok: boolean; motivo?: string }> {
+  await enviarPendencias().catch(() => false);
+  if (temPendencias()) {
+    return { ok: false, motivo: 'Há alterações que ainda não foram enviadas à nuvem. Conecte-se à internet e tente de novo — nada foi apagado.' };
+  }
   try {
     await getSupabase().auth.signOut();
   } catch {
@@ -54,7 +58,7 @@ export async function sair(): Promise<{ ok: boolean; pendente: boolean }> {
   }
   limparFila();
   limparDadosLocais();
-  return { ok: true, pendente: !enviou };
+  return { ok: true };
 }
 
 export async function getEmailLogado(): Promise<string | null> {

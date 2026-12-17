@@ -3,8 +3,6 @@
 import { useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { iniciarSync } from "@/lib/sync";
-import { seedMockData } from "@/lib/storage";
-import { CRIANCAS_MOCK, SESSOES_MOCK, EVOLUCOES_MOCK, REUNIOES_MOCK } from "@/lib/mock-data";
 
 export function ClientInit() {
   const auth = useAuth();
@@ -12,8 +10,6 @@ export function ClientInit() {
   // Dados e sincronização só começam DEPOIS do login
   useEffect(() => {
     if (auth !== "autenticada") return;
-    // Insere dados de demonstração na primeira abertura (localStorage vazio)
-    seedMockData({ criancas: CRIANCAS_MOCK, sessoes: SESSOES_MOCK, evolucoes: EVOLUCOES_MOCK, reunioes: REUNIOES_MOCK });
     // Liga a sincronização automática com a nuvem (offline-first)
     iniciarSync();
   }, [auth]);
