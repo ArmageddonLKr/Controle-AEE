@@ -172,7 +172,7 @@ export default function RelatoriosPage() {
             onClick={() => setModo(v)}
             className="px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
             style={{
-              background: modo === v ? "var(--bg-sidebar)" : "var(--bg-card)",
+              background: modo === v ? "var(--accent-primary)" : "var(--bg-card)",
               color: modo === v ? "#fff" : "var(--text-secondary)",
               border: "1px solid var(--border)",
             }}
