@@ -1,9 +1,9 @@
 // src/lib/sync.ts
 // Sincronização automática offline-first com o Supabase.
 //
-// Ao iniciar, o app ativa a sync automaticamente — sem o usuário precisar
-// digitar nenhum código. O código de acesso está embutido porque o app é
-// de uso exclusivo da Rafaela Dias e a proteção real é feita pelo RLS.
+// A sync só roda com a usuária LOGADA (Supabase Auth). A proteção real é feita
+// no servidor: as funções sync_pull/sync_aplicar recusam quem não for um
+// e-mail autorizado (veja supabase/migrations/002_auth_real.sql).
 //
 // Fluxo:
 //  1. App abre → sincronizarInicial() → envia pendências locais → puxa da nuvem
@@ -11,11 +11,10 @@
 //  3. Se a nuvem tem dados → substitui o cache local (os dados da nuvem vencem)
 //  4. Toda mutação local é imediatamente replicada na nuvem
 //  5. Sem internet → app funciona 100% offline; a fila é enviada quando voltar
-import { getSupabase, getCodigo, setCodigo } from './supabase';
+import { getSupabase } from './supabase';
 import * as storage from './storage';
-import type { Crianca, Sessao, Evolucao, Reuniao } from '@/types';
+import type { Crianca, Sessao, Evolucao, Reuniao, Observacao } from '@/types';
 
-const CODIGO_ACESSO = 'rafa2026';
 const CHAVE_FILA = 'controle-aee:fila-sync';
 const CHAVE_TEMA = 'tema-controle-aee';
 const CHAVE_CORES = 'controle-aee:cores';
@@ -24,7 +23,7 @@ export const EVENTO_PREFS = 'controle-aee:prefs-da-nuvem';
 
 interface OpSync {
   tipo: 'upsert' | 'delete';
-  tabela: 'criancas' | 'sessoes' | 'evolucoes' | 'reunioes' | 'preferencias';
+  tabela: 'criancas' | 'sessoes' | 'evolucoes' | 'reunioes' | 'observacoes' | 'preferencias';
   id: string;
   dados?: unknown;
 }
@@ -34,7 +33,17 @@ interface DadosNuvem {
   sessoes: Sessao[];
   evolucoes: Evolucao[];
   reunioes: Reuniao[];
+  observacoes?: Observacao[];
   preferencias: Record<string, unknown> | null;
+}
+
+async function logada(): Promise<boolean> {
+  try {
+    const { data } = await getSupabase().auth.getSession();
+    return !!data.session;
+  } catch {
+    return false;
+  }
 }
 
 // ── Fila persistida ──────────────────────────────────────────────────────────
@@ -57,7 +66,7 @@ function salvarFila(fila: OpSync[]) {
 }
 
 export function enfileirar(op: OpSync) {
-  if (!getCodigo()) return;
+  if (typeof window === 'undefined') return;
   salvarFila([...lerFila(), op]);
   void enviarPendencias();
 }
@@ -65,20 +74,30 @@ export function enfileirar(op: OpSync) {
 // ── Envio das pendências ─────────────────────────────────────────────────────
 let enviando = false;
 
+const TAMANHO_LOTE = 400;
+
+/** Envia uma lista de operações em lotes (o servidor limita o tamanho de cada pedido) */
+async function enviarOps(ops: OpSync[]): Promise<boolean> {
+  for (let k = 0; k < ops.length; k += TAMANHO_LOTE) {
+    const { error } = await getSupabase().rpc('sync_aplicar', { ops: ops.slice(k, k + TAMANHO_LOTE) });
+    if (error) return false;
+  }
+  return true;
+}
+
+export function temPendencias(): boolean {
+  return lerFila().length > 0;
+}
+
 export async function enviarPendencias(): Promise<boolean> {
-  const codigo = getCodigo();
-  if (!codigo || enviando) return false;
+  if (enviando || !(await logada())) return false;
 
   const fila = lerFila();
   if (fila.length === 0) return true;
 
   enviando = true;
   try {
-    const { error } = await getSupabase().rpc('sync_aplicar', {
-      codigo,
-      ops: fila,
-    });
-    if (error) return false;
+    if (!(await enviarOps(fila))) return false;
     salvarFila(lerFila().slice(fila.length));
     return true;
   } catch {
@@ -90,14 +109,13 @@ export async function enviarPendencias(): Promise<boolean> {
 
 // ── Puxar tudo da nuvem ──────────────────────────────────────────────────────
 export async function puxarDaNuvem(): Promise<boolean> {
-  const codigo = getCodigo();
-  if (!codigo) return false;
+  if (!(await logada())) return false;
 
   const enviou = await enviarPendencias();
   if (!enviou && lerFila().length > 0) return false;
 
   try {
-    const { data, error } = await getSupabase().rpc('sync_pull', { codigo });
+    const { data, error } = await getSupabase().rpc('sync_pull');
     if (error || !data) return false;
 
     const nuvem = data as DadosNuvem;
@@ -106,6 +124,7 @@ export async function puxarDaNuvem(): Promise<boolean> {
       sessoes: nuvem.sessoes ?? [],
       evolucoes: nuvem.evolucoes ?? [],
       reunioes: nuvem.reunioes ?? [],
+      observacoes: nuvem.observacoes ?? [],
     });
 
     if (nuvem.preferencias) {
@@ -132,73 +151,85 @@ export async function puxarDaNuvem(): Promise<boolean> {
 }
 
 // ── Sincronização inteligente no início ──────────────────────────────────────
-// Se a nuvem estiver vazia mas tivermos dados locais (ex: mock data ou dados
-// criados offline), sobe tudo para a nuvem em vez de sobrescrever o local.
+// REGRA DE OURO: nunca perder dado que só existe neste aparelho.
+//  • Primeira sincronização deste aparelho (ou nuvem vazia): tudo que existe
+//    localmente SOBE para a nuvem primeiro (o dado local vence em caso de mesmo id).
+//  • Depois disso, a nuvem (já com tudo junto) vira a fonte de verdade.
+const CHAVE_PRIMEIRA_SYNC = 'controle-aee:primeira-sync-feita';
+
+function opsDeTudoLocal(): OpSync[] {
+  return [
+    ...storage.getCriancas().map((c): OpSync => ({ tipo: 'upsert', tabela: 'criancas', id: c.id, dados: c })),
+    ...storage.getSessoes().map((x): OpSync => ({ tipo: 'upsert', tabela: 'sessoes', id: x.id, dados: x })),
+    ...storage.getEvolucoes().map((e): OpSync => ({ tipo: 'upsert', tabela: 'evolucoes', id: e.id, dados: e })),
+    ...storage.getReunioesAll().map((r): OpSync => ({ tipo: 'upsert', tabela: 'reunioes', id: r.id, dados: r })),
+    ...storage.getObservacoes().map((o): OpSync => ({ tipo: 'upsert', tabela: 'observacoes', id: o.id, dados: o })),
+  ];
+}
+
+function aplicarPrefsDaNuvem(nuvem: DadosNuvem) {
+  if (!nuvem.preferencias) return;
+  try {
+    const prefs = nuvem.preferencias as { tema?: string; cores?: unknown; pastas?: unknown };
+    if (prefs.tema === 'claro' || prefs.tema === 'escuro') window.localStorage.setItem(CHAVE_TEMA, prefs.tema);
+    if (prefs.cores) window.localStorage.setItem(CHAVE_CORES, JSON.stringify(prefs.cores));
+    if (Array.isArray(prefs.pastas)) window.localStorage.setItem(CHAVE_PASTAS, JSON.stringify(prefs.pastas));
+    window.dispatchEvent(new Event(EVENTO_PREFS));
+  } catch {
+    // preferências malformadas
+  }
+}
+
+async function puxar(): Promise<DadosNuvem | null> {
+  const { data, error } = await getSupabase().rpc('sync_pull');
+  return error || !data ? null : (data as DadosNuvem);
+}
+
 async function sincronizarInicial() {
-  const codigo = getCodigo();
-  if (!codigo) return;
+  if (!(await logada())) return;
 
   try {
     // Primeiro envia eventuais pendências acumuladas offline
-    await enviarPendencias();
+    if (!(await enviarPendencias()) && temPendencias()) return;
 
-    // Puxa snapshot da nuvem para decidir o que fazer
-    const { data, error } = await getSupabase().rpc('sync_pull', { codigo });
-    if (error || !data) return;
+    let nuvem = await puxar();
+    if (!nuvem) return;
 
-    const nuvem = data as DadosNuvem;
     const nuvemVazia =
       (nuvem.criancas?.length ?? 0) === 0 &&
-      (nuvem.sessoes?.length ?? 0) === 0;
+      (nuvem.sessoes?.length ?? 0) === 0 &&
+      (nuvem.evolucoes?.length ?? 0) === 0 &&
+      (nuvem.reunioes?.length ?? 0) === 0 &&
+      (nuvem.observacoes?.length ?? 0) === 0;
+    const primeira = window.localStorage.getItem(CHAVE_PRIMEIRA_SYNC) === null;
+    const ops = opsDeTudoLocal();
 
-    if (nuvemVazia && storage.getCriancas().length > 0) {
-      // Nuvem vazia + dados locais existem → sobe os dados locais
-      const ops: OpSync[] = [
-        ...storage.getCriancas().map((c): OpSync => ({ tipo: 'upsert', tabela: 'criancas', id: c.id, dados: c })),
-        ...storage.getSessoes().map((s): OpSync => ({ tipo: 'upsert', tabela: 'sessoes', id: s.id, dados: s })),
-        ...storage.getEvolucoes().map((e): OpSync => ({ tipo: 'upsert', tabela: 'evolucoes', id: e.id, dados: e })),
-        ...storage.getReunioesAll().map((r): OpSync => ({ tipo: 'upsert', tabela: 'reunioes', id: r.id, dados: r })),
-      ];
-      if (ops.length > 0) {
-        await getSupabase().rpc('sync_aplicar', { codigo, ops });
-      }
-    } else if (!nuvemVazia) {
-      // Nuvem tem dados → substitui local (a nuvem é a fonte de verdade)
+    if (ops.length > 0 && (nuvemVazia || primeira)) {
+      // Sobe tudo o que existe aqui ANTES de qualquer substituição
+      if (!(await enviarOps(ops))) return; // falhou: não mexe em nada, tenta de novo depois
+      nuvem = await puxar();
+      if (!nuvem) return;
+    }
+
+    const nuvemTemDados =
+      (nuvem.criancas?.length ?? 0) + (nuvem.sessoes?.length ?? 0) + (nuvem.evolucoes?.length ?? 0) +
+      (nuvem.reunioes?.length ?? 0) + (nuvem.observacoes?.length ?? 0) > 0;
+
+    if (nuvemTemDados) {
       storage.substituirTudo({
         criancas: nuvem.criancas ?? [],
         sessoes: nuvem.sessoes ?? [],
         evolucoes: nuvem.evolucoes ?? [],
         reunioes: nuvem.reunioes ?? [],
+        observacoes: nuvem.observacoes ?? [],
       });
-
-      if (nuvem.preferencias) {
-        try {
-          const prefs = nuvem.preferencias as { tema?: string; cores?: unknown; pastas?: unknown };
-          if (prefs.tema === 'claro' || prefs.tema === 'escuro') {
-            window.localStorage.setItem(CHAVE_TEMA, prefs.tema);
-          }
-          if (prefs.cores) {
-            window.localStorage.setItem(CHAVE_CORES, JSON.stringify(prefs.cores));
-          }
-          if (Array.isArray(prefs.pastas)) {
-            window.localStorage.setItem(CHAVE_PASTAS, JSON.stringify(prefs.pastas));
-          }
-          window.dispatchEvent(new Event(EVENTO_PREFS));
-        } catch {
-          // preferências malformadas
-        }
-      }
+      aplicarPrefsDaNuvem(nuvem);
     }
 
-    // A nuvem ainda não tem nenhuma preferência salva (nenhum aparelho jamais
-    // enviou tema/cores/pastas — ex.: o tema deste aparelho veio só do
-    // prefers-color-scheme do sistema, sem passar pelo toggle manual).
-    // Sem isto, esse aparelho nunca "apresenta" seu tema à nuvem e cada
-    // aparelho fica preso ao próprio padrão local para sempre, mesmo com
-    // dados (crianças/sessões) já sincronizados entre eles.
-    if (!nuvem.preferencias) {
-      sincronizarPrefs();
-    }
+    window.localStorage.setItem(CHAVE_PRIMEIRA_SYNC, new Date().toISOString());
+
+    // A nuvem ainda não tem nenhuma preferência salva: este aparelho "apresenta" o seu
+    if (!nuvem.preferencias) sincronizarPrefs();
   } catch {
     // Sem conexão — app continua com dados locais
   }
@@ -217,32 +248,32 @@ export function sincronizarPrefs() {
   enfileirar({ tipo: 'upsert', tabela: 'preferencias', id: 'rafaela', dados: { tema, cores, pastas } });
 }
 
-// ── Desativação (raramente usada) ───────────────────────────────────────────
-export function desativarSincronizacao() {
-  setCodigo(null);
-  salvarFila([]);
-}
-
-// ── Inicialização (chamada uma vez pelo ClientInit) ──────────────────────────
-let iniciado = false;
+// ── Inicialização (chamada pelo ClientInit sempre que a usuária está logada) ─
+let ligado = false;
 
 export function iniciarSync() {
-  if (iniciado || typeof window === 'undefined') return;
-  iniciado = true;
+  if (typeof window === 'undefined') return;
 
-  // Ativa a sincronização automaticamente — sem precisar de ação do usuário
-  if (!getCodigo()) {
-    setCodigo(CODIGO_ACESSO);
+  if (!ligado) {
+    ligado = true;
+    // Replica toda mutação local para a nuvem
+    storage.registrarAoMutar((op) => enfileirar(op));
+    // Quando a internet volta, envia o que ficou na fila
+    window.addEventListener('online', () => {
+      void enviarPendencias();
+    });
   }
-
-  // Replica toda mutação local para a nuvem
-  storage.registrarAoMutar((op) => enfileirar(op));
 
   // Sincronização inicial em background (não bloqueia o carregamento da UI)
   void sincronizarInicial();
+}
 
-  // Quando a internet volta, envia o que ficou na fila
-  window.addEventListener('online', () => {
-    void enviarPendencias();
-  });
+/** Apaga a fila de pendências (usado ao sair da conta) */
+export function limparFila() {
+  try {
+    window.localStorage.removeItem(CHAVE_FILA);
+    window.localStorage.removeItem(CHAVE_PRIMEIRA_SYNC);
+  } catch {
+    // indisponível
+  }
 }

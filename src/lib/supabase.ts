@@ -4,45 +4,22 @@
 // A URL e a chave "publishable" abaixo são públicas por design (é assim que
 // apps Supabase funcionam). A proteção dos dados NÃO depende delas: as
 // tabelas têm RLS negando todo acesso direto, e a única porta de entrada são
-// as funções sync_pull/sync_aplicar, que exigem o código de acesso correto.
+// as funções sync_pull/sync_aplicar, que exigem LOGIN REAL (Supabase Auth) de
+// um e-mail autorizado (tabela `acesso`). Veja supabase/migrations/002_auth_real.sql.
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = 'https://pavkftsftmugmzpytebo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_0P7qIspyrA3WQMeZDwOK_g_cMUuC5Mj';
 
-const CHAVE_CODIGO = 'controle-aee:codigo-acesso';
-
 let cliente: SupabaseClient | null = null;
-
-/** Código de acesso salvo neste aparelho (null = sincronização desativada) */
-export function getCodigo(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.localStorage.getItem(CHAVE_CODIGO);
-  } catch {
-    return null;
-  }
-}
-
-export function setCodigo(codigo: string | null) {
-  try {
-    if (codigo) window.localStorage.setItem(CHAVE_CODIGO, codigo);
-    else window.localStorage.removeItem(CHAVE_CODIGO);
-  } catch {
-    // armazenamento indisponível
-  }
-}
 
 export function getSupabase(): SupabaseClient {
   if (!cliente) {
     cliente = createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: { persistSession: false },
+      // A sessão fica salva no aparelho: a usuária entra uma vez e o app
+      // continua logado (inclusive offline) até ela sair.
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
     });
   }
   return cliente;
-}
-
-/** true quando a sincronização está ativada neste aparelho */
-export function isSupabaseConnected(): boolean {
-  return getCodigo() !== null;
 }

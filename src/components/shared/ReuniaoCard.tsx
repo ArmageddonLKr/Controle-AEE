@@ -9,6 +9,7 @@ import {
   Trash2, Pencil, MapPin, Clock, Users, ChevronDown, ChevronUp, CalendarDays,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ConfirmarExclusao } from '@/components/shared/ConfirmarExclusao';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from '@/components/ui/dialog';
@@ -49,7 +50,6 @@ export default function CardReuniao({ reuniao }: { reuniao: Reuniao }) {
     : `${minutos}min`;
 
   function handleExcluir() {
-    if (!window.confirm('Excluir esta reunião? Essa ação não pode ser desfeita.')) return;
     removeReuniao(reuniao.id);
     toast({ title: 'Reunião excluída', description: 'O registro foi removido.' });
   }
@@ -96,9 +96,15 @@ export default function CardReuniao({ reuniao }: { reuniao: Reuniao }) {
             </DialogContent>
           </Dialog>
           {/* Excluir */}
-          <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-red-500/20" title="Excluir" onClick={handleExcluir}>
+          <ConfirmarExclusao
+            titulo="Excluir esta reunião?"
+            descricao="O registro da reunião será apagado. Essa ação não pode ser desfeita."
+            tituloBotao="Excluir reunião"
+            onConfirmar={handleExcluir}
+            trigger={<Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-red-500/20" title="Excluir" aria-label="Excluir reunião">
             <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} />
-          </Button>
+          </Button>}
+          />
         </div>
       </div>
 

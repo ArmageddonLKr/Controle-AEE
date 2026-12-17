@@ -4,6 +4,12 @@ import { useState, useEffect } from "react";
 import { useTema } from "@/lib/theme";
 import { Sun, Moon, Info, Smartphone, Palette, RotateCcw, Cloud, RefreshCw, CheckCircle2 } from "lucide-react";
 import { puxarDaNuvem } from "@/lib/sync";
+import { getEmailLogado, sair } from "@/lib/auth";
+import * as storage from "@/lib/storage";
+import { Download, LogOut, ShieldCheck, Upload, Trash2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import Link from "next/link";
+import { ConfirmarExclusao } from "@/components/shared/ConfirmarExclusao";
 
 // Cartão de sincronização — mostra status e permite forçar uma atualização.
 // A sincronização é automática ao abrir o app; nenhuma ação do usuário é necessária.
@@ -339,6 +345,148 @@ function SeletorDeCores() {
           Restaurar cores padrão
         </button>
       )}
+    </div>
+  );
+}
+
+// Cartão "Seus dados": backup completo, sair da conta e política de privacidade (LGPD).
+function CartaoSeusDados() {
+  const { toast } = useToast();
+  const [email, setEmail] = useState<string | null>(null);
+  const [temExemplos, setTemExemplos] = useState(false);
+  useEffect(() => {
+    getEmailLogado().then(setEmail).catch(() => {});
+    setTemExemplos(storage.temExemplos());
+    return storage.subscribe(() => setTemExemplos(storage.temExemplos()));
+  }, []);
+
+  function importar(arquivo: File | undefined) {
+    if (!arquivo) return;
+    if (arquivo.size > 20_000_000) {
+      toast({ title: 'Arquivo grande demais', variant: 'destructive' });
+      return;
+    }
+    arquivo.text().then((txt) => {
+      let r: { ok: boolean; total: number; erro?: string };
+      try {
+        r = storage.importarBackup(JSON.parse(txt));
+      } catch {
+        r = { ok: false, total: 0, erro: 'Arquivo inválido.' };
+      }
+      toast(r.ok
+        ? { title: 'Backup importado', description: `${r.total} registros mesclados aos seus dados.` }
+        : { title: 'Não foi possível importar', description: r.erro, variant: 'destructive' });
+    });
+  }
+
+  function baixarBackup() {
+    const pacote = {
+      app: "Controle AEE",
+      geradoEm: new Date().toISOString(),
+      criancas: storage.getCriancas(),
+      sessoes: storage.getSessoes(),
+      evolucoes: storage.getEvolucoes(),
+      reunioes: storage.getReunioesAll(),
+      observacoes: storage.getObservacoes(),
+    };
+    const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `controle-aee-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const linha = {
+    display: "flex", alignItems: "center", gap: "0.75rem", width: "100%", textAlign: "left" as const,
+    padding: "0.875rem 0", background: "none", border: "none", color: "var(--text-primary)",
+    fontSize: "0.875rem", cursor: "pointer",
+  };
+
+  return (
+    <div
+      style={{
+        background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "0.75rem",
+        padding: "0.5rem 1.25rem", boxShadow: "0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04)",
+      }}
+    >
+      {email && (
+        <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", padding: "0.75rem 0", borderBottom: "1px solid var(--border)" }}>
+          Conectada como <strong style={{ color: "var(--text-primary)" }}>{email}</strong>
+        </p>
+      )}
+      <button type="button" onClick={baixarBackup} style={{ ...linha, borderBottom: "1px solid var(--border)" }}>
+        <Download size={18} style={{ color: "var(--accent-primary)" }} />
+        <span style={{ flex: 1 }}>
+          <strong>Baixar backup completo</strong>
+          <br />
+          <span style={{ color: "var(--text-secondary)", fontSize: "0.78rem" }}>
+            Arquivo com todas as crianças, sessões, evoluções e reuniões
+          </span>
+        </span>
+      </button>
+      <label style={{ ...linha, borderBottom: "1px solid var(--border)" }}>
+        <Upload size={18} style={{ color: "var(--accent-primary)" }} />
+        <span style={{ flex: 1 }}>
+          <strong>Importar backup</strong>
+          <br />
+          <span style={{ color: "var(--text-secondary)", fontSize: "0.78rem" }}>
+            Junta o arquivo aos dados atuais — nada é apagado
+          </span>
+        </span>
+        <input type="file" accept="application/json,.json" hidden onChange={(e) => { importar(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      {temExemplos && (
+        <div style={{ borderBottom: "1px solid var(--border)", padding: "0.25rem 0" }}>
+          <ConfirmarExclusao
+            titulo="Remover dados de exemplo?"
+            descricao="Apaga só as crianças e reuniões fictícias de demonstração. Seus cadastros reais não são tocados."
+            rotulo="Segure para remover exemplos"
+            onConfirmar={() => {
+              const n = storage.removerExemplos();
+              toast({ title: 'Exemplos removidos', description: `${n} itens de demonstração apagados.` });
+            }}
+            trigger={
+              <button type="button" style={linha}>
+                <Trash2 size={18} style={{ color: "var(--warning)" }} />
+                <span style={{ flex: 1 }}>
+                  <strong>Remover dados de exemplo</strong>
+                  <br />
+                  <span style={{ color: "var(--text-secondary)", fontSize: "0.78rem" }}>Limpa as crianças fictícias de demonstração</span>
+                </span>
+              </button>
+            }
+          />
+        </div>
+      )}
+      <Link href="/privacidade" style={{ ...linha, borderBottom: "1px solid var(--border)", textDecoration: "none" }}>
+        <ShieldCheck size={18} style={{ color: "var(--accent-primary)" }} />
+        <span style={{ flex: 1 }}>
+          <strong>Privacidade e LGPD</strong>
+          <br />
+          <span style={{ color: "var(--text-secondary)", fontSize: "0.78rem" }}>
+            Como os dados das crianças são tratados e protegidos
+          </span>
+        </span>
+      </Link>
+      <div style={{ padding: "0.25rem 0" }}>
+        <ConfirmarExclusao
+          titulo="Sair da conta?"
+          descricao="Primeiro confirmo que tudo foi para a nuvem; só então os dados são apagados deste aparelho. Para voltar a vê-los, entre de novo com e-mail e senha."
+          rotulo="Segure para sair"
+          onConfirmar={async () => {
+            const r = await sair();
+            if (!r.ok) toast({ title: 'Não saí da conta', description: r.motivo, variant: 'destructive' });
+          }}
+          trigger={
+            <button type="button" style={{ ...linha, color: "var(--danger)" }}>
+              <LogOut size={18} />
+              <strong>Sair e apagar dados deste aparelho</strong>
+            </button>
+          }
+        />
+      </div>
     </div>
   );
 }
@@ -688,6 +836,19 @@ export default function ConfiguracoesPage() {
           Sincronização na nuvem
         </p>
         <CartaoSincronizacao />
+      </section>
+
+      {/* ── Seus dados / segurança ── */}
+      <section>
+        <p
+          style={{
+            fontSize: "0.7rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase",
+            letterSpacing: "0.1em", marginBottom: "0.875rem",
+          }}
+        >
+          Seus dados e segurança
+        </p>
+        <CartaoSeusDados />
       </section>
 
       {/* ── SEÇÃO 4: Como instalar no celular (PWA) ── */}

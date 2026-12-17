@@ -53,6 +53,16 @@ export interface Evolucao {
   proximosPassos?: string;
 }
 
+/** Observação de um período (semana ou intervalo livre) de uma criança */
+export interface Observacao {
+  id: string;
+  criancaId: string;
+  inicio: string; // YYYY-MM-DD (primeiro dia do período)
+  fim: string; // YYYY-MM-DD (último dia do período)
+  texto: string;
+  atualizadoEm: string; // ISO
+}
+
 export interface Reuniao {
   id: string;
   data: string; // ISO date

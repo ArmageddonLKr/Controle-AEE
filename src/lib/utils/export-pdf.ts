@@ -2,7 +2,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import type { Crianca, Sessao, Evolucao, Reuniao } from "@/types";
+import type { Crianca, Sessao, Evolucao, Reuniao, Observacao } from "@/types";
+import { rotuloPeriodo } from "./periodo";
 import { parseDataLocal } from "./date";
 
 const TIPO_REUNIAO_LABEL: Record<Reuniao["tipo"], string> = {
@@ -93,7 +94,8 @@ export function exportarFichaCriancaPDF(
   crianca: Crianca,
   sessoes: Sessao[],
   evolucoes: Evolucao[],
-  reunioes: Reuniao[] = []
+  reunioes: Reuniao[] = [],
+  observacoes: Observacao[] = []
 ) {
   const doc = new jsPDF();
   const larguraPagina = doc.internal.pageSize.width;
@@ -316,6 +318,40 @@ export function exportarFichaCriancaPDF(
   if (y > alturaPagina - 30) {
     doc.addPage();
     y = 20;
+  }
+
+  // Observações por período
+  if (observacoes.length > 0) {
+    if (y > alturaPagina - 40) {
+      doc.addPage();
+      y = 20;
+    }
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(26, 43, 69);
+    doc.text("Observações por período", 14, y);
+    y += 7;
+    [...observacoes].sort((a, b) => b.inicio.localeCompare(a.inicio)).forEach((o) => {
+      if (y > alturaPagina - 35) {
+        doc.addPage();
+        y = 20;
+      }
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(30, 58, 95);
+      doc.text(rotuloPeriodo(o.inicio, o.fim).replace(/^./, (c) => c.toUpperCase()), 14, y);
+      y += 6;
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(26, 43, 69);
+      y = escreverParagrafo(doc, o.texto, 14, y, LARGURA_CONTEUDO);
+      y += 5;
+    });
+    y += 4;
+    if (y > alturaPagina - 30) {
+      doc.addPage();
+      y = 20;
+    }
   }
 
   doc.setFontSize(11);

@@ -16,11 +16,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
+import { ConfirmarExclusao } from '@/components/shared/ConfirmarExclusao';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from '@/components/ui/dialog';
 import {
-  useCriancaById, useSessoesByCriancaId, useEvolucoesByCriancaId, useReunioesByCriancaId,
+  useCriancaById, useSessoesByCriancaId, useEvolucoesByCriancaId, useReunioesByCriancaId, useObservacoesByCriancaId,
 } from '@/hooks/useAlunos';
 import { removeCrianca, removeEvolucao, addReuniao, updateCrianca } from '@/lib/storage';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -29,14 +30,10 @@ import { getPastas, subscribe as subscribePastas } from '@/lib/pastas';
 import EditEvolucaoForm from '@/components/shared/EditEvolucaoForm';
 import { useToast } from '@/hooks/use-toast';
 import { ExportButton } from '@/components/shared/ExportButton';
-import SessoesList from '@/components/shared/SessoesList';
 import ObservacoesTab from '@/components/shared/ObservacoesTab';
-import AddSessaoForm from '@/components/shared/AddSessaoForm';
 import AddEvolucaoForm from '@/components/shared/AddEvolucaoForm';
 import FormReuniao from '@/components/shared/ReuniaoForm';
 import CardReuniao from '@/components/shared/ReuniaoCard';
-import { exportarFichaCriancaPDF } from '@/lib/utils/export-pdf';
-import { exportarFichaCriancaDocx } from '@/lib/utils/export-docx';
 import { parseDataLocal } from '@/lib/utils/date';
 import type { Reuniao } from '@/types';
 
@@ -99,8 +96,8 @@ export default function AlunoPerfil({ id }: { id?: string }) {
   const { sessoes } = useSessoesByCriancaId(id);
   const { evolucoes } = useEvolucoesByCriancaId(id);
   const { reunioes } = useReunioesByCriancaId(id);
+  const { observacoes } = useObservacoesByCriancaId(id);
   const listaPastas = usePastas();
-  const [excluindo, setExcluindo] = useState(false);
   const [novaReuniaoAberta, setNovaReuniaoAberta] = useState(false);
 
   if (loading) return <Carregando />;
@@ -110,7 +107,7 @@ export default function AlunoPerfil({ id }: { id?: string }) {
   const presentes = sessoes.filter((s) => s.presente).length;
   const taxaPresenca = sessoes.length > 0 ? Math.round((presentes / sessoes.length) * 100) : null;
   const sessoesOrdenadas = [...sessoes].sort(
-    (a, b) => new Date(b.data).getTime() - new Date(a.data).getTime()
+    (a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime()
   );
 
   function handleExcluir() {
@@ -259,19 +256,16 @@ export default function AlunoPerfil({ id }: { id?: string }) {
 
         {/* ── Área principal com abas ── */}
         <main className="lg:col-span-3">
-          <Tabs defaultValue="sessoes">
+          <Tabs defaultValue="observacoes">
             <TabsList className="mb-4 flex-wrap h-auto">
-              <TabsTrigger value="sessoes" className="gap-1.5">
-                <NotebookPen size={15} /> Sessões ({sessoes.length})
+              <TabsTrigger value="observacoes" className="gap-1.5">
+                <StickyNote size={15} /> Observações
               </TabsTrigger>
               <TabsTrigger value="evolucao" className="gap-1.5">
                 <TrendingUp size={15} /> Evolução ({evolucoes.length})
               </TabsTrigger>
               <TabsTrigger value="reunioes" className="gap-1.5">
                 <Handshake size={15} /> Reuniões ({reunioes.length})
-              </TabsTrigger>
-              <TabsTrigger value="observacoes" className="gap-1.5">
-                <StickyNote size={15} /> Observações
               </TabsTrigger>
               <TabsTrigger value="informacoes" className="gap-1.5">
                 <Info size={15} /> Informações
@@ -280,18 +274,6 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                 <Download size={15} /> Exportar
               </TabsTrigger>
             </TabsList>
-
-            <TabsContent value="sessoes">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
-                  <CardTitle>Histórico de Sessões</CardTitle>
-                  <AddSessaoForm criancaId={crianca.id} />
-                </CardHeader>
-                <CardContent>
-                  <SessoesList criancaId={crianca.id} />
-                </CardContent>
-              </Card>
-            </TabsContent>
 
             <TabsContent value="evolucao">
               <Card>
@@ -306,7 +288,7 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                     </p>
                   ) : (
                     [...evolucoes]
-                      .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
+                      .sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime())
                       .map((ev) => (
                         <div key={ev.id} className="rounded-xl p-4" style={{ border: '1px solid var(--border)' }}>
                           <div className="flex items-start justify-between flex-wrap gap-2 mb-2">
@@ -320,20 +302,15 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                             </div>
                             <div className="flex items-center gap-0.5">
                               <EditEvolucaoForm evolucao={ev} />
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                                title="Excluir evolução"
-                                onClick={() => {
-                                  if (window.confirm('Excluir este registro de evolução? Essa ação não pode ser desfeita.')) {
-                                    removeEvolucao(ev.id);
-                                    toast({ title: 'Evolução excluída', description: 'O registro foi removido.' });
-                                  }
+                              <ConfirmarExclusao
+                                titulo="Excluir esta evolução?"
+                                descricao="O registro de evolução será apagado. Essa ação não pode ser desfeita."
+                                tituloBotao="Excluir evolução"
+                                onConfirmar={() => {
+                                  removeEvolucao(ev.id);
+                                  toast({ title: 'Evolução excluída', description: 'O registro foi removido.' });
                                 }}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
+                              />
                             </div>
                           </div>
                           {ev.areas.length > 0 && (
@@ -447,25 +424,17 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                   </div>
 
                   <div className="pt-4" style={{ borderTop: '1px solid var(--border)' }}>
-                    {excluindo ? (
-                      <div className="space-y-2">
-                        <p className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>
-                          Excluir {crianca.nome}? Todas as sessões e evoluções também serão apagadas. Essa ação não pode ser desfeita.
-                        </p>
-                        <div className="flex gap-2">
-                          <Button variant="destructive" size="sm" onClick={handleExcluir}>
-                            Sim, excluir tudo
-                          </Button>
-                          <Button variant="outline" size="sm" onClick={() => setExcluindo(false)}>
-                            Cancelar
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <Button variant="outline" size="sm" onClick={() => setExcluindo(true)}>
-                        <Trash2 className="mr-2 h-4 w-4" /> Excluir cadastro
-                      </Button>
-                    )}
+                    <ConfirmarExclusao
+                      titulo={`Excluir ${crianca.nome}?`}
+                      descricao="Todas as sessões e evoluções desta criança também serão apagadas. Essa ação não pode ser desfeita."
+                      rotulo="Segure para excluir tudo"
+                      onConfirmar={handleExcluir}
+                      trigger={
+                        <Button variant="outline" size="sm">
+                          <Trash2 className="mr-2 h-4 w-4" /> Excluir cadastro
+                        </Button>
+                      }
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -484,12 +453,12 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                       {
                         label: 'Exportar PDF',
                         formato: 'pdf',
-                        onExportar: () => exportarFichaCriancaPDF(crianca, sessoesOrdenadas, evolucoes, reunioes),
+                        onExportar: async () => (await import('@/lib/utils/export-pdf')).exportarFichaCriancaPDF(crianca, sessoesOrdenadas, evolucoes, reunioes, observacoes),
                       },
                       {
                         label: 'Exportar Word',
                         formato: 'word',
-                        onExportar: () => exportarFichaCriancaDocx(crianca, sessoesOrdenadas, evolucoes, reunioes),
+                        onExportar: async () => (await import('@/lib/utils/export-docx')).exportarFichaCriancaDocx(crianca, sessoesOrdenadas, evolucoes, reunioes, observacoes),
                       },
                     ]}
                   />

@@ -47,3 +47,14 @@ O site fica disponível em `https://armageddonlkr.github.io/Controle-AEE/` algun
 Quando o bloqueio de cobrança da conta for resolvido, reative o gatilho `push` no
 arquivo `.github/workflows/deploy.yml` (instruções comentadas no próprio arquivo) e
 volte a origem do Pages para **GitHub Actions**.
+
+
+## Segurança e dados (leia antes de publicar)
+
+- O acesso à nuvem exige **login real** (Supabase Auth) + e-mail na tabela `acesso`. Veja `supabase/migrations/002_auth_real.sql`.
+- Ordem: (1) criar a usuária em Authentication e desligar novos cadastros; (2) rodar a migração 002;
+  (3) `insert into public.acesso (email) values ('email-da-usuaria');` (4) publicar o site;
+  (5) **entrar primeiro no aparelho que tem os dados mais recentes** — na 1ª sincronização tudo que
+  existe no aparelho sobe para a nuvem antes de qualquer substituição.
+- "Sair da conta" só apaga os dados do aparelho depois de confirmar que tudo foi para a nuvem.
+- Comandos: `npm run lint` (tipos), `npm test`, `npm run build`.

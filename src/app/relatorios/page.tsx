@@ -8,8 +8,6 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { useCriancas, useTodasSessoes } from "@/hooks/useAlunos";
 import { parseDataLocal } from "@/lib/utils/date";
 import { ExportButton } from "@/components/shared/ExportButton";
-import { exportarRelatorioAtendimentosPDF } from "@/lib/utils/export-pdf";
-import { exportarRelatorioAtendimentosDocx } from "@/lib/utils/export-docx";
 import type { Sessao } from "@/types";
 
 // ---------------------------------------------------------------------------
@@ -287,8 +285,8 @@ export default function RelatoriosPage() {
               {
                 label: "Exportar PDF",
                 formato: "pdf",
-                onExportar: () =>
-                  exportarRelatorioAtendimentosPDF(
+                onExportar: async () =>
+                  (await import("@/lib/utils/export-pdf")).exportarRelatorioAtendimentosPDF(
                     "Relatório de Atendimentos",
                     `Período: ${format(intervalo.inicio, "dd/MM/yyyy")} a ${format(intervalo.fim, "dd/MM/yyyy")}`,
                     [
@@ -313,8 +311,8 @@ export default function RelatoriosPage() {
               {
                 label: "Exportar Word",
                 formato: "word",
-                onExportar: () =>
-                  exportarRelatorioAtendimentosDocx(
+                onExportar: async () =>
+                  (await import("@/lib/utils/export-docx")).exportarRelatorioAtendimentosDocx(
                     "Relatório de Atendimentos",
                     `${format(intervalo.inicio, "dd/MM/yyyy")} a ${format(intervalo.fim, "dd/MM/yyyy")}`,
                     sessoesFiltradas,
@@ -329,7 +327,7 @@ export default function RelatoriosPage() {
           <div className="p-12 text-center rounded-b-xl overflow-hidden">
             <p style={{ color: "var(--text-muted)" }}>
               {sessoes.length === 0
-                ? "Nenhuma sessão cadastrada ainda. Registre atendimentos no perfil de cada criança."
+                ? "Nenhuma sessão cadastrada ainda. Os atendimentos antigos aparecem aqui; novos registros ficam nas observações de cada criança."
                 : "Nenhuma sessão encontrada com os filtros selecionados."}
             </p>
           </div>

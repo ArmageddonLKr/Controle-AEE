@@ -2,13 +2,15 @@
 
 import { useMemo, useState, useEffect, useSyncExternalStore } from 'react';
 import * as storage from '@/lib/storage';
-import type { Crianca, Sessao, Evolucao, Reuniao } from '@/types';
+import { parseDataLocal } from '@/lib/utils/date';
+import type { Crianca, Sessao, Evolucao, Reuniao, Observacao } from '@/types';
 
 // Snapshots vazios estáveis para a renderização no servidor (SSG)
 const SEM_CRIANCAS: Crianca[] = [];
 const SEM_SESSOES: Sessao[] = [];
 const SEM_EVOLUCOES: Evolucao[] = [];
 const SEM_REUNIOES: Reuniao[] = [];
+const SEM_OBSERVACOES: Observacao[] = [];
 
 // "loading" enquanto o componente ainda não montou no navegador —
 // evita mostrar estado vazio antes do localStorage ser lido
@@ -82,12 +84,26 @@ export const useTodasSessoes = () => {
   return { sessoes, loading: !montado, isError: false };
 };
 
+// Hook para as observações por período de uma criança (mais recentes primeiro)
+export const useObservacoesByCriancaId = (criancaId: string | undefined) => {
+  const todas = useSyncExternalStore(storage.subscribe, storage.getObservacoes, () => SEM_OBSERVACOES);
+  const montado = useMontado();
+  const observacoes = useMemo(
+    () =>
+      criancaId
+        ? todas.filter((o) => o.criancaId === criancaId).sort((a, b) => b.inicio.localeCompare(a.inicio))
+        : SEM_OBSERVACOES,
+    [todas, criancaId]
+  );
+  return { observacoes, loading: !montado };
+};
+
 // Hook para todas as reuniões
 export const useReunioes = () => {
   const reunioes = useSyncExternalStore(storage.subscribe, storage.getReunioesAll, () => SEM_REUNIOES);
   const montado = useMontado();
   const reunioesOrdenadas = useMemo(
-    () => [...reunioes].sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime()),
+    () => [...reunioes].sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime()),
     [reunioes]
   );
   return { reunioes: reunioesOrdenadas, loading: !montado };
@@ -102,7 +118,7 @@ export const useReunioesByCriancaId = (criancaId: string | undefined) => {
       criancaId
         ? [...reunioes]
             .filter((r) => r.criancasRelacionadas?.includes(criancaId))
-            .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
+            .sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime())
         : SEM_REUNIOES,
     [reunioes, criancaId]
   );
@@ -115,14 +131,14 @@ export const useDashboard = () => {
   const montado = useMontado();
 
   const sessoesRecentes = useMemo(() => [...sessoes]
-      .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
+      .sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime())
       .slice(0, 6),
     [sessoes]);
 
   const sessoesMes = useMemo(() => {
     const hoje = new Date();
     const primeiroDia = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-    return sessoes.filter((s) => new Date(s.data) >= primeiroDia);
+    return sessoes.filter((s) => parseDataLocal(s.data) >= primeiroDia);
   }, [sessoes]);
 
   return { sessoesRecentes, sessoesMes, loading: !montado, isError: false };
