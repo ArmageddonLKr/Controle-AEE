@@ -4,6 +4,11 @@ import { useState, useEffect } from "react";
 import { useTema } from "@/lib/theme";
 import { Sun, Moon, Info, Smartphone, Palette, RotateCcw, Cloud, RefreshCw, CheckCircle2 } from "lucide-react";
 import { puxarDaNuvem } from "@/lib/sync";
+import { getEmailLogado, sair } from "@/lib/auth";
+import * as storage from "@/lib/storage";
+import { Download, LogOut, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ConfirmarExclusao } from "@/components/shared/ConfirmarExclusao";
 
 // Cartão de sincronização — mostra status e permite forçar uma atualização.
 // A sincronização é automática ao abrir o app; nenhuma ação do usuário é necessária.
@@ -339,6 +344,87 @@ function SeletorDeCores() {
           Restaurar cores padrão
         </button>
       )}
+    </div>
+  );
+}
+
+// Cartão "Seus dados": backup completo, sair da conta e política de privacidade (LGPD).
+function CartaoSeusDados() {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    getEmailLogado().then(setEmail).catch(() => {});
+  }, []);
+
+  function baixarBackup() {
+    const pacote = {
+      app: "Controle AEE",
+      geradoEm: new Date().toISOString(),
+      criancas: storage.getCriancas(),
+      sessoes: storage.getSessoes(),
+      evolucoes: storage.getEvolucoes(),
+      reunioes: storage.getReunioesAll(),
+    };
+    const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `controle-aee-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const linha = {
+    display: "flex", alignItems: "center", gap: "0.75rem", width: "100%", textAlign: "left" as const,
+    padding: "0.875rem 0", background: "none", border: "none", color: "var(--text-primary)",
+    fontSize: "0.875rem", cursor: "pointer",
+  };
+
+  return (
+    <div
+      style={{
+        background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "0.75rem",
+        padding: "0.5rem 1.25rem", boxShadow: "0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04)",
+      }}
+    >
+      {email && (
+        <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", padding: "0.75rem 0", borderBottom: "1px solid var(--border)" }}>
+          Conectada como <strong style={{ color: "var(--text-primary)" }}>{email}</strong>
+        </p>
+      )}
+      <button type="button" onClick={baixarBackup} style={{ ...linha, borderBottom: "1px solid var(--border)" }}>
+        <Download size={18} style={{ color: "var(--accent-primary)" }} />
+        <span style={{ flex: 1 }}>
+          <strong>Baixar backup completo</strong>
+          <br />
+          <span style={{ color: "var(--text-secondary)", fontSize: "0.78rem" }}>
+            Arquivo com todas as crianças, sessões, evoluções e reuniões
+          </span>
+        </span>
+      </button>
+      <Link href="/privacidade" style={{ ...linha, borderBottom: "1px solid var(--border)", textDecoration: "none" }}>
+        <ShieldCheck size={18} style={{ color: "var(--accent-primary)" }} />
+        <span style={{ flex: 1 }}>
+          <strong>Privacidade e LGPD</strong>
+          <br />
+          <span style={{ color: "var(--text-secondary)", fontSize: "0.78rem" }}>
+            Como os dados das crianças são tratados e protegidos
+          </span>
+        </span>
+      </Link>
+      <div style={{ padding: "0.25rem 0" }}>
+        <ConfirmarExclusao
+          titulo="Sair da conta?"
+          descricao="Os dados serão enviados à nuvem e apagados deste aparelho. Para voltar a vê-los, entre de novo com e-mail e senha."
+          rotulo="Segure para sair"
+          onConfirmar={() => { void sair(); }}
+          trigger={
+            <button type="button" style={{ ...linha, color: "var(--danger)" }}>
+              <LogOut size={18} />
+              <strong>Sair e apagar dados deste aparelho</strong>
+            </button>
+          }
+        />
+      </div>
     </div>
   );
 }
@@ -688,6 +774,19 @@ export default function ConfiguracoesPage() {
           Sincronização na nuvem
         </p>
         <CartaoSincronizacao />
+      </section>
+
+      {/* ── Seus dados / segurança ── */}
+      <section>
+        <p
+          style={{
+            fontSize: "0.7rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase",
+            letterSpacing: "0.1em", marginBottom: "0.875rem",
+          }}
+        >
+          Seus dados e segurança
+        </p>
+        <CartaoSeusDados />
       </section>
 
       {/* ── SEÇÃO 4: Como instalar no celular (PWA) ── */}

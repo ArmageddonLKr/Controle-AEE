@@ -208,6 +208,18 @@ export function seedMockData(dados: { criancas: Crianca[]; sessoes: Sessao[]; ev
   gravar('reunioes', dados.reunioes);
 }
 
+// ── Apaga todos os dados deste aparelho (ao sair da conta / direito de exclusão) ──
+export function limparDadosLocais(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    (Object.values(KEYS) as string[]).forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    // armazenamento indisponível
+  }
+  cache = { criancas: [], sessoes: [], evolucoes: [], reunioes: [] };
+  notificar();
+}
+
 // ── Sincronização entre abas abertas do navegador ───────────────────────────
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {

@@ -62,7 +62,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if codigo is distinct from 'rafa2026' then
+  if codigo is distinct from '(codigo-removido)' then
     raise exception 'codigo de acesso invalido';
   end if;
 
@@ -89,7 +89,7 @@ declare
   op_id text;
   op_tipo text;
 begin
-  if codigo is distinct from 'rafa2026' then
+  if codigo is distinct from '(codigo-removido)' then
     raise exception 'codigo de acesso invalido';
   end if;
 

@@ -1,9 +1,9 @@
 // src/lib/sync.ts
 // Sincronização automática offline-first com o Supabase.
 //
-// Ao iniciar, o app ativa a sync automaticamente — sem o usuário precisar
-// digitar nenhum código. O código de acesso está embutido porque o app é
-// de uso exclusivo da Rafaela Dias e a proteção real é feita pelo RLS.
+// A sync só roda com a usuária LOGADA (Supabase Auth). A proteção real é feita
+// no servidor: as funções sync_pull/sync_aplicar recusam quem não for um
+// e-mail autorizado (veja supabase/migrations/002_auth_real.sql).
 //
 // Fluxo:
 //  1. App abre → sincronizarInicial() → envia pendências locais → puxa da nuvem
@@ -11,11 +11,10 @@
 //  3. Se a nuvem tem dados → substitui o cache local (os dados da nuvem vencem)
 //  4. Toda mutação local é imediatamente replicada na nuvem
 //  5. Sem internet → app funciona 100% offline; a fila é enviada quando voltar
-import { getSupabase, getCodigo, setCodigo } from './supabase';
+import { getSupabase } from './supabase';
 import * as storage from './storage';
 import type { Crianca, Sessao, Evolucao, Reuniao } from '@/types';
 
-const CODIGO_ACESSO = 'rafa2026';
 const CHAVE_FILA = 'controle-aee:fila-sync';
 const CHAVE_TEMA = 'tema-controle-aee';
 const CHAVE_CORES = 'controle-aee:cores';
@@ -35,6 +34,15 @@ interface DadosNuvem {
   evolucoes: Evolucao[];
   reunioes: Reuniao[];
   preferencias: Record<string, unknown> | null;
+}
+
+async function logada(): Promise<boolean> {
+  try {
+    const { data } = await getSupabase().auth.getSession();
+    return !!data.session;
+  } catch {
+    return false;
+  }
 }
 
 // ── Fila persistida ──────────────────────────────────────────────────────────
@@ -57,7 +65,7 @@ function salvarFila(fila: OpSync[]) {
 }
 
 export function enfileirar(op: OpSync) {
-  if (!getCodigo()) return;
+  if (typeof window === 'undefined') return;
   salvarFila([...lerFila(), op]);
   void enviarPendencias();
 }
@@ -66,18 +74,14 @@ export function enfileirar(op: OpSync) {
 let enviando = false;
 
 export async function enviarPendencias(): Promise<boolean> {
-  const codigo = getCodigo();
-  if (!codigo || enviando) return false;
+  if (enviando || !(await logada())) return false;
 
   const fila = lerFila();
   if (fila.length === 0) return true;
 
   enviando = true;
   try {
-    const { error } = await getSupabase().rpc('sync_aplicar', {
-      codigo,
-      ops: fila,
-    });
+    const { error } = await getSupabase().rpc('sync_aplicar', { ops: fila });
     if (error) return false;
     salvarFila(lerFila().slice(fila.length));
     return true;
@@ -90,14 +94,13 @@ export async function enviarPendencias(): Promise<boolean> {
 
 // ── Puxar tudo da nuvem ──────────────────────────────────────────────────────
 export async function puxarDaNuvem(): Promise<boolean> {
-  const codigo = getCodigo();
-  if (!codigo) return false;
+  if (!(await logada())) return false;
 
   const enviou = await enviarPendencias();
   if (!enviou && lerFila().length > 0) return false;
 
   try {
-    const { data, error } = await getSupabase().rpc('sync_pull', { codigo });
+    const { data, error } = await getSupabase().rpc('sync_pull');
     if (error || !data) return false;
 
     const nuvem = data as DadosNuvem;
@@ -135,15 +138,14 @@ export async function puxarDaNuvem(): Promise<boolean> {
 // Se a nuvem estiver vazia mas tivermos dados locais (ex: mock data ou dados
 // criados offline), sobe tudo para a nuvem em vez de sobrescrever o local.
 async function sincronizarInicial() {
-  const codigo = getCodigo();
-  if (!codigo) return;
+  if (!(await logada())) return;
 
   try {
     // Primeiro envia eventuais pendências acumuladas offline
     await enviarPendencias();
 
     // Puxa snapshot da nuvem para decidir o que fazer
-    const { data, error } = await getSupabase().rpc('sync_pull', { codigo });
+    const { data, error } = await getSupabase().rpc('sync_pull');
     if (error || !data) return;
 
     const nuvem = data as DadosNuvem;
@@ -160,7 +162,7 @@ async function sincronizarInicial() {
         ...storage.getReunioesAll().map((r): OpSync => ({ tipo: 'upsert', tabela: 'reunioes', id: r.id, dados: r })),
       ];
       if (ops.length > 0) {
-        await getSupabase().rpc('sync_aplicar', { codigo, ops });
+        await getSupabase().rpc('sync_aplicar', { ops });
       }
     } else if (!nuvemVazia) {
       // Nuvem tem dados → substitui local (a nuvem é a fonte de verdade)
@@ -217,32 +219,31 @@ export function sincronizarPrefs() {
   enfileirar({ tipo: 'upsert', tabela: 'preferencias', id: 'rafaela', dados: { tema, cores, pastas } });
 }
 
-// ── Desativação (raramente usada) ───────────────────────────────────────────
-export function desativarSincronizacao() {
-  setCodigo(null);
-  salvarFila([]);
-}
-
-// ── Inicialização (chamada uma vez pelo ClientInit) ──────────────────────────
-let iniciado = false;
+// ── Inicialização (chamada pelo ClientInit sempre que a usuária está logada) ─
+let ligado = false;
 
 export function iniciarSync() {
-  if (iniciado || typeof window === 'undefined') return;
-  iniciado = true;
+  if (typeof window === 'undefined') return;
 
-  // Ativa a sincronização automaticamente — sem precisar de ação do usuário
-  if (!getCodigo()) {
-    setCodigo(CODIGO_ACESSO);
+  if (!ligado) {
+    ligado = true;
+    // Replica toda mutação local para a nuvem
+    storage.registrarAoMutar((op) => enfileirar(op));
+    // Quando a internet volta, envia o que ficou na fila
+    window.addEventListener('online', () => {
+      void enviarPendencias();
+    });
   }
-
-  // Replica toda mutação local para a nuvem
-  storage.registrarAoMutar((op) => enfileirar(op));
 
   // Sincronização inicial em background (não bloqueia o carregamento da UI)
   void sincronizarInicial();
+}
 
-  // Quando a internet volta, envia o que ficou na fila
-  window.addEventListener('online', () => {
-    void enviarPendencias();
-  });
+/** Apaga a fila de pendências (usado ao sair da conta) */
+export function limparFila() {
+  try {
+    window.localStorage.removeItem(CHAVE_FILA);
+  } catch {
+    // indisponível
+  }
 }

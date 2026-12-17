@@ -1,6 +1,7 @@
 // src/app/alunos/page.tsx
 'use client';
 
+import { ConfirmarExclusao } from "@/components/shared/ConfirmarExclusao";
 import { useState, useMemo, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { AlunoCard } from '@/components/shared/AlunoCard';
@@ -123,9 +124,7 @@ export default function AlunosPage() {
     setDialogo(null);
   }
   function excluirPasta(pasta: string) {
-    if (window.confirm(`Excluir a pasta "${pasta}"? As crianças dela voltam para "Sem pasta".`)) {
-      removerPasta(pasta);
-    }
+    removerPasta(pasta);
   }
 
   const criancasDaPasta = useMemo(() => {
@@ -267,16 +266,24 @@ export default function AlunosPage() {
                       >
                         <Pencil size={14} />
                       </span>
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => { e.stopPropagation(); excluirPasta(pasta); }}
-                        className="flex items-center justify-center rounded-lg"
-                        style={{ width: 28, height: 28, background: "var(--bg-primary)", color: "var(--danger)" }}
-                        title="Excluir pasta"
-                      >
-                        <Trash2 size={14} />
-                      </span>
+                      <ConfirmarExclusao
+                        titulo={`Excluir a pasta "${pasta}"?`}
+                        descricao='As crianças dela voltam para "Sem pasta". Nenhum cadastro é apagado.'
+                        tituloBotao="Excluir pasta"
+                        onConfirmar={() => excluirPasta(pasta)}
+                        trigger={
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            aria-label="Excluir pasta"
+                            className="flex items-center justify-center rounded-lg"
+                            style={{ width: 28, height: 28, background: "var(--bg-primary)", color: "var(--danger)" }}
+                            title="Excluir pasta"
+                          >
+                            <Trash2 size={14} />
+                          </span>
+                        }
+                      />
                     </div>
                   )}
                   <div

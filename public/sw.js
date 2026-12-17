@@ -1,4 +1,4 @@
-const CACHE_NAME = 'controle-aee-v18';
+const CACHE_NAME = 'controle-aee-v19';
 const urlsToCache = [
   '/Controle-AEE/',
   '/Controle-AEE/alunos/',
@@ -8,6 +8,7 @@ const urlsToCache = [
   '/Controle-AEE/calendario/',
   '/Controle-AEE/relatorios/',
   '/Controle-AEE/configuracoes/',
+  '/Controle-AEE/privacidade/',
   '/Controle-AEE/manifest.json',
 ];
 

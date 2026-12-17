@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
+import { ConfirmarExclusao } from '@/components/shared/ConfirmarExclusao';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from '@/components/ui/dialog';
@@ -100,7 +101,6 @@ export default function AlunoPerfil({ id }: { id?: string }) {
   const { evolucoes } = useEvolucoesByCriancaId(id);
   const { reunioes } = useReunioesByCriancaId(id);
   const listaPastas = usePastas();
-  const [excluindo, setExcluindo] = useState(false);
   const [novaReuniaoAberta, setNovaReuniaoAberta] = useState(false);
 
   if (loading) return <Carregando />;
@@ -320,20 +320,15 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                             </div>
                             <div className="flex items-center gap-0.5">
                               <EditEvolucaoForm evolucao={ev} />
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                                title="Excluir evolução"
-                                onClick={() => {
-                                  if (window.confirm('Excluir este registro de evolução? Essa ação não pode ser desfeita.')) {
-                                    removeEvolucao(ev.id);
-                                    toast({ title: 'Evolução excluída', description: 'O registro foi removido.' });
-                                  }
+                              <ConfirmarExclusao
+                                titulo="Excluir esta evolução?"
+                                descricao="O registro de evolução será apagado. Essa ação não pode ser desfeita."
+                                tituloBotao="Excluir evolução"
+                                onConfirmar={() => {
+                                  removeEvolucao(ev.id);
+                                  toast({ title: 'Evolução excluída', description: 'O registro foi removido.' });
                                 }}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
+                              />
                             </div>
                           </div>
                           {ev.areas.length > 0 && (
@@ -447,25 +442,17 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                   </div>
 
                   <div className="pt-4" style={{ borderTop: '1px solid var(--border)' }}>
-                    {excluindo ? (
-                      <div className="space-y-2">
-                        <p className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>
-                          Excluir {crianca.nome}? Todas as sessões e evoluções também serão apagadas. Essa ação não pode ser desfeita.
-                        </p>
-                        <div className="flex gap-2">
-                          <Button variant="destructive" size="sm" onClick={handleExcluir}>
-                            Sim, excluir tudo
-                          </Button>
-                          <Button variant="outline" size="sm" onClick={() => setExcluindo(false)}>
-                            Cancelar
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <Button variant="outline" size="sm" onClick={() => setExcluindo(true)}>
-                        <Trash2 className="mr-2 h-4 w-4" /> Excluir cadastro
-                      </Button>
-                    )}
+                    <ConfirmarExclusao
+                      titulo={`Excluir ${crianca.nome}?`}
+                      descricao="Todas as sessões e evoluções desta criança também serão apagadas. Essa ação não pode ser desfeita."
+                      rotulo="Segure para excluir tudo"
+                      onConfirmar={handleExcluir}
+                      trigger={
+                        <Button variant="outline" size="sm">
+                          <Trash2 className="mr-2 h-4 w-4" /> Excluir cadastro
+                        </Button>
+                      }
+                    />
                   </div>
                 </CardContent>
               </Card>

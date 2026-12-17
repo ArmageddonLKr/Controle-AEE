@@ -309,3 +309,37 @@ button:active, [role="button"]:active {
 ::-webkit-scrollbar-track { background: var(--bg-primary); }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ── Acessibilidade ── */
+.skip-link {
+  position: fixed;
+  top: -4rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--bg-sidebar);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.875rem;
+  transition: top 150ms ease;
+}
+.skip-link:focus { top: 0.5rem; }
+
+main:focus { outline: none; }
+
+/* Respeita quem pede menos movimento (sistema operacional) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Impressão: sem menus, só o conteúdo */
+@media print {
+  nav, aside, .skip-link { display: none !important; }
+  main { margin: 0 !important; padding: 0 !important; }
+}

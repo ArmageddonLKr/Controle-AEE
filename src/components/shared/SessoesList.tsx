@@ -4,8 +4,8 @@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { CalendarOff, Trash2 } from 'lucide-react';
+import { ConfirmarExclusao } from '@/components/shared/ConfirmarExclusao';
+import { CalendarOff } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useSessoesByCriancaId } from '@/hooks/useAlunos';
@@ -87,19 +87,12 @@ export default function SessoesList({ criancaId }: SessoesListProps) {
                   {sessao.presente ? 'Presente' : 'Faltou'}
                 </Badge>
                 <EditSessaoForm sessao={sessao} />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                  title="Excluir sessão"
-                  onClick={() => {
-                    if (window.confirm('Excluir este registro de sessão? Essa ação não pode ser desfeita.')) {
-                      handleExcluir(sessao.id);
-                    }
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                <ConfirmarExclusao
+                  titulo="Excluir esta sessão?"
+                  descricao="O registro da sessão será apagado. Essa ação não pode ser desfeita."
+                  tituloBotao="Excluir sessão"
+                  onConfirmar={() => handleExcluir(sessao.id)}
+                />
               </div>
             </div>
             {sessao.anotacoes && (
