@@ -19,6 +19,22 @@
 --       insert into public.acesso (email) values ('email-da-rafaela@exemplo.com');
 --  d) Publicar o novo site (que já traz a tela de login).
 
+-- ── Nova tabela: observações por período (semana / intervalo) ───────────────
+create table if not exists public.observacoes (
+  id text primary key,
+  dados jsonb not null,
+  atualizado_em timestamptz not null default now()
+);
+alter table public.observacoes enable row level security;
+revoke all on public.observacoes from anon, authenticated;
+
+-- ── Função auxiliar do Supabase exposta por padrão: ninguém precisa chamá-la ──
+do $$ begin
+  if exists (select 1 from pg_proc where proname = 'rls_auto_enable' and pronamespace = 'public'::regnamespace) then
+    revoke all on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
+
 -- ── Lista de e-mails autorizados ────────────────────────────────────────────
 create table if not exists public.acesso (
   email text primary key check (email = lower(email))
@@ -63,6 +79,7 @@ begin
     'sessoes', coalesce((select json_agg(dados order by id) from public.sessoes), '[]'::json),
     'evolucoes', coalesce((select json_agg(dados order by id) from public.evolucoes), '[]'::json),
     'reunioes', coalesce((select json_agg(dados order by id) from public.reunioes), '[]'::json),
+    'observacoes', coalesce((select json_agg(dados order by id) from public.observacoes), '[]'::json),
     'preferencias', (select dados from public.preferencias where id = 'rafaela')
   );
 end;
@@ -101,7 +118,7 @@ begin
     tabela := op->>'tabela';
     op_id := op->>'id';
 
-    if tabela not in ('criancas', 'sessoes', 'evolucoes', 'reunioes', 'preferencias') then
+    if tabela not in ('criancas', 'sessoes', 'evolucoes', 'reunioes', 'observacoes', 'preferencias') then
       continue;
     end if;
     if op_id is null or length(op_id) > 100 then

@@ -363,6 +363,7 @@ function CartaoSeusDados() {
       sessoes: storage.getSessoes(),
       evolucoes: storage.getEvolucoes(),
       reunioes: storage.getReunioesAll(),
+      observacoes: storage.getObservacoes(),
     };
     const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);

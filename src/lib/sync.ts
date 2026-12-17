@@ -13,7 +13,7 @@
 //  5. Sem internet → app funciona 100% offline; a fila é enviada quando voltar
 import { getSupabase } from './supabase';
 import * as storage from './storage';
-import type { Crianca, Sessao, Evolucao, Reuniao } from '@/types';
+import type { Crianca, Sessao, Evolucao, Reuniao, Observacao } from '@/types';
 
 const CHAVE_FILA = 'controle-aee:fila-sync';
 const CHAVE_TEMA = 'tema-controle-aee';
@@ -23,7 +23,7 @@ export const EVENTO_PREFS = 'controle-aee:prefs-da-nuvem';
 
 interface OpSync {
   tipo: 'upsert' | 'delete';
-  tabela: 'criancas' | 'sessoes' | 'evolucoes' | 'reunioes' | 'preferencias';
+  tabela: 'criancas' | 'sessoes' | 'evolucoes' | 'reunioes' | 'observacoes' | 'preferencias';
   id: string;
   dados?: unknown;
 }
@@ -33,6 +33,7 @@ interface DadosNuvem {
   sessoes: Sessao[];
   evolucoes: Evolucao[];
   reunioes: Reuniao[];
+  observacoes?: Observacao[];
   preferencias: Record<string, unknown> | null;
 }
 
@@ -109,6 +110,7 @@ export async function puxarDaNuvem(): Promise<boolean> {
       sessoes: nuvem.sessoes ?? [],
       evolucoes: nuvem.evolucoes ?? [],
       reunioes: nuvem.reunioes ?? [],
+      observacoes: nuvem.observacoes ?? [],
     });
 
     if (nuvem.preferencias) {
@@ -160,6 +162,7 @@ async function sincronizarInicial() {
         ...storage.getSessoes().map((s): OpSync => ({ tipo: 'upsert', tabela: 'sessoes', id: s.id, dados: s })),
         ...storage.getEvolucoes().map((e): OpSync => ({ tipo: 'upsert', tabela: 'evolucoes', id: e.id, dados: e })),
         ...storage.getReunioesAll().map((r): OpSync => ({ tipo: 'upsert', tabela: 'reunioes', id: r.id, dados: r })),
+        ...storage.getObservacoes().map((o): OpSync => ({ tipo: 'upsert', tabela: 'observacoes', id: o.id, dados: o })),
       ];
       if (ops.length > 0) {
         await getSupabase().rpc('sync_aplicar', { ops });
@@ -171,6 +174,7 @@ async function sincronizarInicial() {
         sessoes: nuvem.sessoes ?? [],
         evolucoes: nuvem.evolucoes ?? [],
         reunioes: nuvem.reunioes ?? [],
+        observacoes: nuvem.observacoes ?? [],
       });
 
       if (nuvem.preferencias) {

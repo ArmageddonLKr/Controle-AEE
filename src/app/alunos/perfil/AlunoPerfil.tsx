@@ -30,9 +30,7 @@ import { getPastas, subscribe as subscribePastas } from '@/lib/pastas';
 import EditEvolucaoForm from '@/components/shared/EditEvolucaoForm';
 import { useToast } from '@/hooks/use-toast';
 import { ExportButton } from '@/components/shared/ExportButton';
-import SessoesList from '@/components/shared/SessoesList';
 import ObservacoesTab from '@/components/shared/ObservacoesTab';
-import AddSessaoForm from '@/components/shared/AddSessaoForm';
 import AddEvolucaoForm from '@/components/shared/AddEvolucaoForm';
 import FormReuniao from '@/components/shared/ReuniaoForm';
 import CardReuniao from '@/components/shared/ReuniaoCard';
@@ -259,19 +257,16 @@ export default function AlunoPerfil({ id }: { id?: string }) {
 
         {/* ── Área principal com abas ── */}
         <main className="lg:col-span-3">
-          <Tabs defaultValue="sessoes">
+          <Tabs defaultValue="observacoes">
             <TabsList className="mb-4 flex-wrap h-auto">
-              <TabsTrigger value="sessoes" className="gap-1.5">
-                <NotebookPen size={15} /> Sessões ({sessoes.length})
+              <TabsTrigger value="observacoes" className="gap-1.5">
+                <StickyNote size={15} /> Observações
               </TabsTrigger>
               <TabsTrigger value="evolucao" className="gap-1.5">
                 <TrendingUp size={15} /> Evolução ({evolucoes.length})
               </TabsTrigger>
               <TabsTrigger value="reunioes" className="gap-1.5">
                 <Handshake size={15} /> Reuniões ({reunioes.length})
-              </TabsTrigger>
-              <TabsTrigger value="observacoes" className="gap-1.5">
-                <StickyNote size={15} /> Observações
               </TabsTrigger>
               <TabsTrigger value="informacoes" className="gap-1.5">
                 <Info size={15} /> Informações
@@ -280,18 +275,6 @@ export default function AlunoPerfil({ id }: { id?: string }) {
                 <Download size={15} /> Exportar
               </TabsTrigger>
             </TabsList>
-
-            <TabsContent value="sessoes">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
-                  <CardTitle>Histórico de Sessões</CardTitle>
-                  <AddSessaoForm criancaId={crianca.id} />
-                </CardHeader>
-                <CardContent>
-                  <SessoesList criancaId={crianca.id} />
-                </CardContent>
-              </Card>
-            </TabsContent>
 
             <TabsContent value="evolucao">
               <Card>
