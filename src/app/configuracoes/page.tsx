@@ -413,7 +413,7 @@ function CartaoSeusDados() {
     >
       {email && (
         <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", padding: "0.75rem 0", borderBottom: "1px solid var(--border)" }}>
-          Conectada como <strong style={{ color: "var(--text-primary)" }}>{email}</strong>
+          Sessão ativa — <strong style={{ color: "var(--text-primary)" }}>conta da psicóloga</strong>
         </p>
       )}
       <button type="button" onClick={baixarBackup} style={{ ...linha, borderBottom: "1px solid var(--border)" }}>
@@ -422,7 +422,7 @@ function CartaoSeusDados() {
           <strong>Baixar backup completo</strong>
           <br />
           <span style={{ color: "var(--text-secondary)", fontSize: "0.78rem" }}>
-            Arquivo com todas as crianças, sessões, evoluções e reuniões
+            Arquivo com todas as crianças, observações, evoluções, reuniões e sessões
           </span>
         </span>
       </button>
@@ -802,7 +802,7 @@ export default function ConfiguracoesPage() {
               >
                 Sistema de gestão para o Atendimento Educacional Especializado (AEE), desenvolvido para
                 apoiar psicólogas e pedagogas que acompanham crianças com necessidades educacionais especiais.
-                Permite registrar sessões, acompanhar a evolução de cada aluno e gerar relatórios profissionais.
+                Permite registrar observações semanais por período, acompanhar a evolução de cada aluno e gerar relatórios profissionais.
               </p>
               <p
                 style={{

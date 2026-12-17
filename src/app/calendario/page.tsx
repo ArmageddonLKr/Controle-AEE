@@ -146,7 +146,7 @@ export default function CalendarioPage() {
           Calendário
         </h1>
         <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)" }}>
-          Visualize sessões e aniversários por mês
+          Aniversários e histórico de sessões por mês
         </p>
       </div>
 
@@ -208,11 +208,11 @@ export default function CalendarioPage() {
             </button>
 
             <h2
+              className="first-letter:uppercase"
               style={{
                 fontSize: "1.125rem",
                 fontWeight: 600,
                 color: "var(--text-primary)",
-                textTransform: "capitalize",
               }}
             >
               {format(mesAtual, "MMMM 'de' yyyy", { locale: ptBR })}
@@ -413,7 +413,7 @@ export default function CalendarioPage() {
                 }}
               />
               <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                Sessão agendada
+                Sessão registrada
               </span>
             </div>
             <div
@@ -471,7 +471,6 @@ export default function CalendarioPage() {
                     fontSize: "0.875rem",
                     fontWeight: 600,
                     color: "var(--accent-primary)",
-                    textTransform: "capitalize",
                   }}
                 >
                   {format(diaSelecionado, "dd 'de' MMMM", { locale: ptBR })}
