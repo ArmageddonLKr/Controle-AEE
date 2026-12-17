@@ -1,12 +1,11 @@
 
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
-import { Users, Calendar, Star, Clock } from "lucide-react";
+import { useMemo } from "react";
+import { Users, NotebookPen, Star, Layers } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { StatCard } from "@/components/shared/StatCard";
 import { NumeroAnimado } from "@/components/shared/NumeroAnimado";
 import { Confete } from "@/components/shared/Confete";
@@ -14,55 +13,50 @@ import { BirthdayAlert } from "@/components/shared/BirthdayAlert";
 import { getGreeting } from "@/lib/utils/greeting";
 import { getAniversariosProximos, isAniversarioHoje } from "@/lib/utils/birthday";
 import { parseDataLocal } from "@/lib/utils/date";
-import { useCriancas, useTodasSessoes } from "@/hooks/useAlunos";
-import { getObservacoes, getEvolucoes, subscribe } from "@/lib/storage";
-
-const TIPO_LABEL: Record<string, string> = {
-  individual:  "Individual",
-  grupo:       "Grupo",
-  familiar:    "Familiar",
-  orientacao:  "Orientação",
-};
+import { useCriancas, useTodasSessoes, useTodasObservacoes, useTodasEvolucoes } from "@/hooks/useAlunos";
+import { rotuloPeriodo } from "@/lib/utils/periodo";
 
 export default function Dashboard() {
   const { criancas, ativas, loading } = useCriancas();
   const { sessoes } = useTodasSessoes();
 
-  const sessoesRecentes = useMemo(() =>
-    [...sessoes]
-      .sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime())
-      .slice(0, 6),
-  [sessoes]);
+  const { observacoes } = useTodasObservacoes();
+  const { evolucoes } = useTodasEvolucoes();
 
-  const sessoesMes = useMemo(() => {
+  // Linha do tempo única: observações (registro atual), evoluções e sessões antigas
+  const atividade = useMemo(() => {
+    const itens = [
+      ...observacoes.map((o) => ({ id: o.id, criancaId: o.criancaId, data: o.fim, tipo: "Observação", detalhe: rotuloPeriodo(o.inicio, o.fim) })),
+      ...evolucoes.map((e) => ({ id: e.id, criancaId: e.criancaId, data: e.data, tipo: "Evolução", detalhe: e.periodo })),
+      ...sessoes.map((x) => ({ id: x.id, criancaId: x.criancaId, data: x.data, tipo: "Sessão", detalhe: format(parseDataLocal(x.data), "dd/MM/yyyy") })),
+    ];
+    return itens.sort((a, b) => parseDataLocal(b.data).getTime() - parseDataLocal(a.data).getTime()).slice(0, 6);
+  }, [observacoes, evolucoes, sessoes]);
+
+  const observacoesMes = useMemo(() => {
     const hoje = new Date();
     const primeiroDia = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-    return sessoes.filter(s => parseDataLocal(s.data) >= primeiroDia);
-  }, [sessoes]);
+    return observacoes.filter((o) => parseDataLocal(o.fim) >= primeiroDia);
+  }, [observacoes]);
 
   const aniversariosProximos = useMemo(() => getAniversariosProximos(criancas, 7), [criancas]);
   const aniversariosHoje     = useMemo(() => criancas.filter(c => isAniversarioHoje(c.dataNascimento)), [criancas]);
 
-  // "Sem registro recente": considera a última sessão, evolução OU observação (fim do período)
-  const [versao, setVersao] = useState(0);
-  useEffect(() => subscribe(() => setVersao((v) => v + 1)), []);
+  // "Sem registro recente": última sessão, evolução OU observação (fim do período)
   const criancasSemSessao = useMemo(() => {
     const limite = new Date();
     limite.setDate(limite.getDate() - 15);
-    const obs = getObservacoes();
-    const evs = getEvolucoes();
     return ativas.filter((c) => {
       const datas = [
         ...sessoes.filter((x) => x.criancaId === c.id).map((x) => x.data),
-        ...evs.filter((x) => x.criancaId === c.id).map((x) => x.data),
-        ...obs.filter((x) => x.criancaId === c.id).map((x) => x.fim),
+        ...evolucoes.filter((x) => x.criancaId === c.id).map((x) => x.data),
+        ...observacoes.filter((x) => x.criancaId === c.id).map((x) => x.fim),
       ];
       if (datas.length === 0) return true;
       const ultima = datas.map((d) => parseDataLocal(d).getTime()).reduce((a, b) => Math.max(a, b));
       return ultima < limite.getTime();
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ativas, sessoes, versao]);
+  }, [ativas, sessoes, evolucoes, observacoes]);
 
   const dataNumerica = format(new Date(), "dd/MM/yyyy", { locale: ptBR });
   const diaSemana    = format(new Date(), "EEEE", { locale: ptBR });
@@ -111,9 +105,9 @@ export default function Dashboard() {
       {/* ── KPI Cards ── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         <StatCard href="/alunos?status=ativo"    className="fade-slide-up" style={{ animationDelay: "0ms" }}   titulo="Crianças ativas"      valor={<NumeroAnimado value={ativas.length} />}               icone={<Users    size={20} />} cor="azul"  />
-        <StatCard href="/relatorios?preset=este_mes" className="fade-slide-up" style={{ animationDelay: "60ms" }}  titulo="Sessões este mês"     valor={<NumeroAnimado value={sessoesMes.length} />}           icone={<Calendar size={20} />} cor="verde" />
+        <StatCard href="/alunos" className="fade-slide-up" style={{ animationDelay: "60ms" }}  titulo="Observações este mês" valor={<NumeroAnimado value={observacoesMes.length} />}        icone={<NotebookPen size={20} />} cor="verde" />
         <StatCard href="/calendario"             className="fade-slide-up" style={{ animationDelay: "120ms" }} titulo="Aniversários (7 dias)" valor={<NumeroAnimado value={aniversariosProximos.length} />} icone={<Star     size={20} />} cor="ambar" />
-        <StatCard href="/relatorios?preset=todas" className="fade-slide-up" style={{ animationDelay: "180ms" }} titulo="Total de sessões"    valor={<NumeroAnimado value={sessoes.length} />}             icone={<Clock    size={20} />} cor="roxo"  />
+        <StatCard href="/relatorios" className="fade-slide-up" style={{ animationDelay: "180ms" }} titulo="Registros no total"   valor={<NumeroAnimado value={observacoes.length + evolucoes.length + sessoes.length} />} icone={<Layers size={20} />} cor="roxo"  />
       </div>
       <p className="text-xs -mt-1" style={{ color: "var(--text-muted)" }}>
         Toque em um card para ver os detalhes · segure para mudar a cor de todos.
@@ -183,52 +177,50 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* Sessões recentes */}
+          {/* Atividade recente */}
           <div
             className="rounded-xl p-5"
             style={{ background: "var(--bg-card)", border: "1px solid var(--border)" }}
           >
             <h3 className="font-semibold text-sm mb-4" style={{ color: "var(--text-secondary)" }}>
-              Sessões recentes
+              Atividade recente
             </h3>
-            {sessoesRecentes.length === 0 ? (
+            {atividade.length === 0 ? (
               <div className="py-8 text-center">
                 <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-                  Nenhuma sessão registrada ainda.
+                  Nenhum registro ainda. Abra o perfil de uma criança e escreva a observação da semana.
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {sessoesRecentes.map((sessao) => {
-                  const crianca = criancas.find(c => c.id === sessao.criancaId);
+              <ul className="space-y-3">
+                {atividade.map((item) => {
+                  const crianca = criancas.find((c) => c.id === item.criancaId);
                   if (!crianca) return null;
                   return (
-                    <div
-                      key={sessao.id}
-                      className="flex items-center gap-3 pb-3 last:pb-0"
-                      style={{ borderBottom: "1px solid var(--border)" }}
-                    >
-                      <div
-                        className="h-9 w-9 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
-                        style={{ background: "var(--accent-light)", color: "var(--accent-primary)" }}
-                      >
-                        {crianca.nome.charAt(0)}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>
-                          {crianca.nome}
-                        </p>
-                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                          {format(parseDataLocal(sessao.data), "dd/MM/yyyy")} · {TIPO_LABEL[sessao.tipo]}
-                        </p>
-                      </div>
-                      <Badge variant={sessao.presente ? 'success' : 'destructive'}>
-                        {sessao.presente ? "Presente" : "Falta"}
-                      </Badge>
-                    </div>
+                    <li key={item.id} className="pb-3 last:pb-0 border-b last:border-b-0" style={{ borderColor: "var(--border)" }}>
+                      <Link href={`/alunos/perfil/?id=${crianca.id}`} className="flex items-center gap-3">
+                        <div
+                          className="h-9 w-9 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
+                          style={{ background: "var(--accent-light)", color: "var(--accent-primary)" }}
+                          aria-hidden
+                        >
+                          {crianca.nome.charAt(0)}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>{crianca.nome}</p>
+                          <p className="text-xs" style={{ color: "var(--text-muted)" }}>{item.detalhe}</p>
+                        </div>
+                        <span
+                          className="text-xs font-semibold px-2.5 py-1 rounded-full"
+                          style={{ background: "var(--accent-light)", color: "var(--accent-primary)" }}
+                        >
+                          {item.tipo}
+                        </span>
+                      </Link>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
           </div>
 

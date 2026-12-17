@@ -78,6 +78,16 @@ export const useEvolucoesByCriancaId = (criancaId: string | undefined) => {
 };
 
 // Hook para buscar todas as sessões
+export const useTodasObservacoes = () => {
+  const observacoes = useSyncExternalStore(storage.subscribe, storage.getObservacoes, () => SEM_OBSERVACOES);
+  return { observacoes };
+};
+
+export const useTodasEvolucoes = () => {
+  const evolucoes = useSyncExternalStore(storage.subscribe, storage.getEvolucoes, () => SEM_EVOLUCOES);
+  return { evolucoes };
+};
+
 export const useTodasSessoes = () => {
   const sessoes = useSessoesStore();
   const montado = useMontado();

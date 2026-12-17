@@ -5,7 +5,8 @@ import { Search, Loader2 } from "lucide-react";
 import { format, isWithinInterval, startOfMonth, endOfMonth, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { useCriancas, useTodasSessoes } from "@/hooks/useAlunos";
+import { useCriancas, useTodasSessoes, useTodasObservacoes } from "@/hooks/useAlunos";
+import { rotuloPeriodo } from "@/lib/utils/periodo";
 import { parseDataLocal } from "@/lib/utils/date";
 import { ExportButton } from "@/components/shared/ExportButton";
 import type { Sessao } from "@/types";
@@ -61,6 +62,9 @@ export default function RelatoriosPage() {
     [criancas]
   );
   const loading = loadingCriancas || loadingSessoes;
+  const { observacoes } = useTodasObservacoes();
+  // Observações por período são o registro atual; sessões ficam como histórico
+  const [modo, setModo] = useState<"observacoes" | "sessoes">("observacoes");
 
   // ---- Estado dos filtros ----
   const [preset, setPreset] = useState<string>("este_mes");
@@ -105,6 +109,18 @@ export default function RelatoriosPage() {
     });
   }, [sessoes, intervalo, criancaFiltro, tipoFiltro, presencaFiltro, buscaNome, nomesPorId]);
 
+  // ---- Observações filtradas (período que cruza o intervalo escolhido) ----
+  const observacoesFiltradas = useMemo(() => {
+    return observacoes
+      .filter((o) => {
+        if (parseDataLocal(o.fim) < intervalo.inicio || parseDataLocal(o.inicio) > intervalo.fim) return false;
+        if (criancaFiltro !== "todas" && o.criancaId !== criancaFiltro) return false;
+        if (buscaNome && !getNomeCrianca(o.criancaId, nomesPorId).toLowerCase().includes(buscaNome.toLowerCase())) return false;
+        return true;
+      })
+      .sort((a, b) => b.fim.localeCompare(a.fim));
+  }, [observacoes, intervalo, criancaFiltro, buscaNome, nomesPorId]);
+
   // ---- Estatísticas ----
   const totalPresencas = sessoesFiltradas.filter((s) => s.presente).length;
   const totalHoras = sessoesFiltradas.reduce((acc, s) => acc + s.duracao, 0);
@@ -124,11 +140,11 @@ export default function RelatoriosPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen p-4 md:p-8 gap-6">
+    <div className="flex flex-col gap-5 md:gap-6">
       {/* ---- Cabeçalho ---- */}
       <PageHeader
         titulo="Relatórios"
-        descricao="Filtre e exporte registros de atendimento"
+        descricao="Filtre e exporte as observações por período e o histórico de sessões"
       />
 
       {erro && (
@@ -147,6 +163,25 @@ export default function RelatoriosPage() {
         </div>
       ) : (
         <>
+      <div role="tablist" aria-label="Tipo de relatório" className="flex gap-2">
+        {([["observacoes", "Observações"], ["sessoes", "Sessões (histórico)"]] as const).map(([v, l]) => (
+          <button
+            key={v}
+            role="tab"
+            aria-selected={modo === v}
+            onClick={() => setModo(v)}
+            className="px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
+            style={{
+              background: modo === v ? "var(--bg-sidebar)" : "var(--bg-card)",
+              color: modo === v ? "#fff" : "var(--text-secondary)",
+              border: "1px solid var(--border)",
+            }}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+
       {/* ---- Filtros ---- */}
       <div className="card-aee p-5 flex flex-col gap-4">
         <h3 className="font-semibold text-sm" style={{ color: "var(--text-secondary)" }}>
@@ -226,7 +261,7 @@ export default function RelatoriosPage() {
           </select>
 
           {/* Filtro por tipo */}
-          <select
+          {modo === "sessoes" && <select
             value={tipoFiltro}
             onChange={(e) => setTipoFiltro(e.target.value)}
             className="px-3 py-2 rounded-lg text-sm"
@@ -235,10 +270,10 @@ export default function RelatoriosPage() {
             {TIPOS_SESSAO.map((t) => (
               <option key={t} value={t}>{TIPO_LABEL[t]}</option>
             ))}
-          </select>
+          </select>}
 
           {/* Filtro por presença */}
-          <select
+          {modo === "sessoes" && <select
             value={presencaFiltro}
             onChange={(e) => setPresencaFiltro(e.target.value)}
             className="px-3 py-2 rounded-lg text-sm"
@@ -247,10 +282,78 @@ export default function RelatoriosPage() {
             <option value="todas">Todas</option>
             <option value="presentes">Apenas presentes</option>
             <option value="faltas">Apenas faltas</option>
-          </select>
+          </select>}
         </div>
       </div>
 
+      {modo === "observacoes" ? (
+        <div className="card-aee">
+          <div className="flex items-center justify-between flex-wrap gap-2 px-5 py-4 rounded-t-xl" style={{ borderBottom: "1px solid var(--border)" }}>
+            <h3 className="font-semibold text-sm" style={{ color: "var(--text-secondary)" }}>
+              {observacoesFiltradas.length} observaç{observacoesFiltradas.length !== 1 ? "ões" : "ão"} no período
+            </h3>
+            <ExportButton
+              disabled={observacoesFiltradas.length === 0}
+              opcoes={[
+                {
+                  label: "Exportar PDF",
+                  formato: "pdf",
+                  onExportar: async () =>
+                    (await import("@/lib/utils/export-pdf")).exportarRelatorioAtendimentosPDF(
+                      "Relatório de Observações",
+                      `Período: ${format(intervalo.inicio, "dd/MM/yyyy")} a ${format(intervalo.fim, "dd/MM/yyyy")}`,
+                      [
+                        { header: "Criança", dataKey: "crianca" },
+                        { header: "Período", dataKey: "periodo" },
+                        { header: "Observação", dataKey: "texto" },
+                      ],
+                      observacoesFiltradas.map((o) => ({
+                        crianca: getNomeCrianca(o.criancaId, nomesPorId),
+                        periodo: rotuloPeriodo(o.inicio, o.fim),
+                        texto: o.texto,
+                      })),
+                      "relatorio_observacoes"
+                    ),
+                },
+                {
+                  label: "Exportar Word",
+                  formato: "word",
+                  onExportar: async () =>
+                    (await import("@/lib/utils/export-docx")).exportarRelatorioObservacoesDocx(
+                      `${format(intervalo.inicio, "dd/MM/yyyy")} a ${format(intervalo.fim, "dd/MM/yyyy")}`,
+                      observacoesFiltradas,
+                      Object.fromEntries(nomesPorId)
+                    ),
+                },
+              ]}
+            />
+          </div>
+          {observacoesFiltradas.length === 0 ? (
+            <div className="p-12 text-center">
+              <p style={{ color: "var(--text-muted)" }}>
+                Nenhuma observação neste período. Escreva a observação da semana no perfil de cada criança.
+              </p>
+            </div>
+          ) : (
+            <ul>
+              {observacoesFiltradas.map((o, i) => (
+                <li key={o.id} className="px-5 py-4" style={{ borderTop: i ? "1px solid var(--border)" : "none" }}>
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-1">
+                    <span className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>
+                      {getNomeCrianca(o.criancaId, nomesPorId)}
+                    </span>
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--accent-light)", color: "var(--accent-primary)" }}>
+                      {rotuloPeriodo(o.inicio, o.fim)}
+                    </span>
+                  </div>
+                  <p className="text-sm whitespace-pre-wrap" style={{ color: "var(--text-secondary)" }}>{o.texto}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+      <>
       {/* ---- Cards de resumo ---- */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
@@ -397,6 +500,8 @@ export default function RelatoriosPage() {
           </div>
         )}
       </div>
+      </>
+      )}
         </>
       )}
     </div>

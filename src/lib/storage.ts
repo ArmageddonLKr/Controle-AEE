@@ -302,6 +302,7 @@ export function limparDadosLocais(): void {
   if (typeof window === 'undefined') return;
   try {
     (Object.values(KEYS) as string[]).forEach((k) => window.localStorage.removeItem(k));
+    window.localStorage.removeItem('controle-aee:copia-seguranca');
   } catch {
     // armazenamento indisponível
   }

@@ -171,6 +171,46 @@ export async function exportarRelatorioAtendimentosDocx(
   URL.revokeObjectURL(url);
 }
 
+export async function exportarRelatorioObservacoesDocx(
+  periodo: string,
+  observacoes: Observacao[],
+  criancasMap: Record<string, string>
+) {
+  const blocos = observacoes.flatMap((o) => [
+    new Paragraph({
+      spacing: { before: 200 },
+      children: [
+        new TextRun({ text: criancasMap[o.criancaId] ?? o.criancaId, bold: true, size: 22, color: AZUL_PETROLEO }),
+        new TextRun({ text: `  —  ${rotuloPeriodo(o.inicio, o.fim)}`, size: 20, color: "4A6080" }),
+      ],
+    }),
+    ...o.texto.split("\n").map((linha) => new Paragraph({ children: [new TextRun({ text: linha, size: 20 })] })),
+  ]);
+
+  const doc = new Document({
+    sections: [
+      {
+        children: [
+          ...cabecalhoDoc(),
+          new Paragraph({ text: "Relatório de Observações", heading: HeadingLevel.HEADING_1, alignment: AlignmentType.LEFT }),
+          new Paragraph({ children: [new TextRun({ text: `Período: ${periodo}`, size: 20, color: "4A6080" })] }),
+          ...(blocos.length === 0
+            ? [new Paragraph({ children: [new TextRun({ text: "Nenhuma observação no período.", size: 18, italics: true, color: "8FA3BC" })] })]
+            : blocos),
+        ],
+      },
+    ],
+  });
+
+  const buffer = await Packer.toBlob(doc);
+  const url = URL.createObjectURL(buffer);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `relatorio_observacoes_${Date.now()}.docx`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function exportarFichaCriancaDocx(
   crianca: Crianca,
   sessoes: Sessao[],

@@ -185,6 +185,21 @@ async function puxar(): Promise<DadosNuvem | null> {
   return error || !data ? null : (data as DadosNuvem);
 }
 
+// Cópia de segurança dentro do próprio aparelho: guardada ANTES da primeira
+// sincronização, para que nada do que existe aqui se perca em caso de erro.
+const CHAVE_COPIA = 'controle-aee:copia-seguranca';
+function guardarCopiaSeguranca() {
+  try {
+    if (window.localStorage.getItem(CHAVE_COPIA) !== null) return;
+    const chaves = ['criancas', 'sessoes', 'evolucoes', 'reunioes', 'observacoes'];
+    const copia: Record<string, unknown> = { geradaEm: new Date().toISOString() };
+    for (const c of chaves) copia[c] = JSON.parse(window.localStorage.getItem(`controle-aee:${c}`) ?? '[]');
+    window.localStorage.setItem(CHAVE_COPIA, JSON.stringify(copia));
+  } catch {
+    // espaço cheio ou dados ilegíveis: segue sem copia (o backup em arquivo continua disponível)
+  }
+}
+
 async function sincronizarInicial() {
   if (!(await logada())) return;
 
@@ -203,6 +218,7 @@ async function sincronizarInicial() {
       (nuvem.observacoes?.length ?? 0) === 0;
     const primeira = window.localStorage.getItem(CHAVE_PRIMEIRA_SYNC) === null;
     const ops = opsDeTudoLocal();
+    if (primeira && ops.length > 0) guardarCopiaSeguranca();
 
     if (ops.length > 0 && (nuvemVazia || primeira)) {
       // Sobe tudo o que existe aqui ANTES de qualquer substituição
