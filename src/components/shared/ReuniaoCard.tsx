@@ -78,7 +78,7 @@ export default function CardReuniao({ reuniao }: { reuniao: Reuniao }) {
           >
             {info.label}
           </span>
-          <span className="text-xs capitalize" style={{ color: info.cor, opacity: 0.85 }}>{diaSemana}</span>
+          <span className="text-xs inline-block first-letter:uppercase" style={{ color: info.cor, opacity: 0.85 }}>{diaSemana}</span>
         </div>
         <div className="flex items-center gap-0.5">
           {/* Editar */}
