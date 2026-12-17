@@ -138,7 +138,7 @@ export default function AlunoPerfil({ id }: { id?: string }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* ── Coluna lateral ── */}
-        <aside className="lg:col-span-1 flex flex-col gap-4">
+        <aside className="lg:col-span-1 flex flex-col gap-4 order-2 lg:order-1">
           <Card>
             <CardHeader className="items-center text-center">
               <div
@@ -255,7 +255,7 @@ export default function AlunoPerfil({ id }: { id?: string }) {
         </aside>
 
         {/* ── Área principal com abas ── */}
-        <main className="lg:col-span-3">
+        <section className="lg:col-span-3 order-1 lg:order-2 min-w-0">
           <Tabs defaultValue="observacoes">
             <TabsList className="mb-4 flex-wrap h-auto">
               <TabsTrigger value="observacoes" className="gap-1.5">
@@ -466,7 +466,7 @@ export default function AlunoPerfil({ id }: { id?: string }) {
               </Card>
             </TabsContent>
           </Tabs>
-        </main>
+        </section>
       </div>
     </div>
   );
