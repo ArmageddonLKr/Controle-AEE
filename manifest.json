@@ -33,5 +33,30 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "id": "/Controle-AEE/",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "categories": [
+    "health",
+    "productivity",
+    "education"
+  ],
+  "shortcuts": [
+    {
+      "name": "Crianças",
+      "short_name": "Crianças",
+      "url": "/Controle-AEE/alunos/"
+    },
+    {
+      "name": "Calendário",
+      "short_name": "Agenda",
+      "url": "/Controle-AEE/calendario/"
+    },
+    {
+      "name": "Relatórios",
+      "short_name": "Relatórios",
+      "url": "/Controle-AEE/relatorios/"
+    }
   ]
 }
