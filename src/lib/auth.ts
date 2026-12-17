@@ -14,7 +14,10 @@ export type EstadoAuth = 'carregando' | 'autenticada' | 'deslogada';
 let falhas = 0;
 let bloqueadoAte = 0;
 
-export async function entrar(email: string, senha: string): Promise<{ ok: boolean; erro?: string }> {
+// Conta única da psicóloga: o e-mail é interno (nunca é digitado nem recebe mensagens).
+export const EMAIL_ACESSO = 'rafaela@controle-aee.app';
+
+export async function entrar(senha: string): Promise<{ ok: boolean; erro?: string }> {
   const agora = Date.now();
   if (agora < bloqueadoAte) {
     const seg = Math.ceil((bloqueadoAte - agora) / 1000);
@@ -22,7 +25,7 @@ export async function entrar(email: string, senha: string): Promise<{ ok: boolea
   }
   try {
     const { error } = await getSupabase().auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
+      email: EMAIL_ACESSO,
       password: senha,
     });
     if (error) {
@@ -31,7 +34,7 @@ export async function entrar(email: string, senha: string): Promise<{ ok: boolea
       const semRede = /fetch|network/i.test(error.message);
       return {
         ok: false,
-        erro: semRede ? 'Sem conexão com a internet.' : 'E-mail ou senha incorretos.',
+        erro: semRede ? 'Sem conexão com a internet.' : 'Senha incorreta.',
       };
     }
     falhas = 0;
